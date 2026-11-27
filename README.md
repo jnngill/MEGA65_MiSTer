@@ -152,7 +152,16 @@ tools/build_roms.sh                # only after updating the submodule
 
 Then compile `MEGA65.qpf` with Quartus 17.0 (Lite) as any MiSTer core.
 Synthesis needs about 6-7 GB of RAM and a full build takes about 45 minutes.
-Ready-made cores are in `releases/`.
+Ready-made cores are in `releases/`. GitHub Actions (`.github/workflows/build.yml`)
+compiles the core on every push and leaves the RBF in the *Actions* tab; a
+`v*` tag also creates a Release with it.
+
+## Chameleon96
+
+The version for the Chameleon96 (512 MB of DDR3, Template_MiSTer_ch96 by
+Manuel Teira) is [shaeon/MEGA65_MiSTer_ch96](https://github.com/shaeon/MEGA65_MiSTer_ch96).
+It follows this repository and builds `MEGA65_AAAAMMDD_ch96.rbf`; there the
+attic RAM is 8 MB at DDR3 address $1C000000.
 
 ## Attic RAM
 

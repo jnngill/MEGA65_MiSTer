@@ -115,13 +115,22 @@ git clone --recursive https://github.com/shaeon/MEGA65_MiSTer
 
 y compilar `MEGA65.qpf` con Quartus 17.0 (Lite) como cualquier core de
 MiSTer (la síntesis necesita unos 6-7 GB de RAM y tarda unos 45 minutos). Los
-cores ya compilados están en `releases/`.
+cores ya compilados están en `releases/`. GitHub Actions
+(`.github/workflows/build.yml`) compila el core en cada subida y deja el RBF en
+la pestaña *Actions*; con una etiqueta `v*` crea además una Release.
 
 Las fuentes del MEGA65 no se copian: son el submódulo `rtl/mega65-core`, la
 rama `mister` del fork [shaeon/mega65-core](https://github.com/shaeon/mega65-core),
 con pequeños cambios pensados para poder subirlos al proyecto original (los
 puertos y parámetros nuevos tienen valores por defecto, así que las placas del
 MEGA65 compilan igual). Más detalles en el [README en inglés](README.md).
+
+## Chameleon96
+
+La versión para la Chameleon96 (512 MB de DDR3, Template_MiSTer_ch96 de Manuel
+Teira) está en [shaeon/MEGA65_MiSTer_ch96](https://github.com/shaeon/MEGA65_MiSTer_ch96).
+Sigue a este repositorio y genera `MEGA65_AAAAMMDD_ch96.rbf`; allí la RAM attic
+es de 8 MB, en la dirección $1C000000 de la DDR3.
 
 ## Créditos
 

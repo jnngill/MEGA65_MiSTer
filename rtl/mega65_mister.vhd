@@ -16,7 +16,10 @@ entity mega65_mister is
   generic (
     -- 1: attic RAM in the DDR3 (no SDRAM board needed)
     -- 0: attic RAM in the SDRAM board (sdram_controller)
-    attic_in_ddr3 : integer := 1
+    attic_in_ddr3 : integer := 1;
+    -- Where the attic RAM goes in the DDR3 (see ddr3_attic.vhd)
+    attic_base_mb : integer := 768;    -- $30000000
+    attic_size_log2 : integer := 26    -- 64MB
     );
   port (
     clock27     : in  std_logic;
@@ -181,6 +184,10 @@ begin
 
   attic_ddr3: if attic_in_ddr3 = 1 generate
     ddr3ctrl0: entity work.ddr3_attic
+      generic map (
+        base_mb => attic_base_mb,
+        size_log2 => attic_size_log2
+        )
       port map (
         clk => pixelclock,
         reset => '0',

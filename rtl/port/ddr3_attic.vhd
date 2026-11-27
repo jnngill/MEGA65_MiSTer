@@ -11,15 +11,22 @@
 -- Everything runs on pixelclock (81 MHz), the clock of the slow_devices side,
 -- which is also used as DDRAM_CLK.
 --
--- Address map: expansion RAM byte address A (26 bits, 64MB) is DDR3 byte
--- address $30000000 + A. Addresses with bit 26 set are not RAM and read back
--- "DDR3RAM" plus the read/write counters, like the SDRAM controller does.
+-- Address map: expansion RAM byte address A is DDR3 byte address
+-- base_mb * 1MB + (A mod 2**size_log2). Defaults: $30000000, 64MB (the upper
+-- half of the 1GB of the DE10-Nano, free for cores). The Chameleon96 has
+-- 512MB and uses a smaller window lower down. Addresses with bit 26 set are
+-- not RAM and read back "DDR3R" plus the read/write counters, like the SDRAM
+-- controller does.
 library IEEE;
 use IEEE.STD_LOGIC_1164.all;
 use ieee.numeric_std.all;
 use work.cputypes.all;
 
 entity ddr3_attic is
+  generic (
+    base_mb   : natural := 768;   -- DDR3 address of the attic RAM, in MB
+    size_log2 : natural := 26     -- attic RAM size: 2**size_log2 bytes
+    );
   port (
     clk           : in  std_logic;  -- pixelclock
     reset         : in  std_logic;  -- active high
@@ -81,6 +88,15 @@ architecture rtl of ddr3_attic is
   signal read_jobs  : unsigned(7 downto 0) := x"00";
   signal write_jobs : unsigned(7 downto 0) := x"00";
 
+  -- DDRAM word (8 bytes) address of attic line l (byte address l*8)
+  function ddr_word(l : unsigned(26 downto 3)) return std_logic_vector is
+    variable r : unsigned(28 downto 0);
+  begin
+    r := shift_left(to_unsigned(base_mb, 29), 17);
+    r := r + resize(l(size_log2 - 1 downto 3), 29);
+    return std_logic_vector(r);
+  end function;
+
 begin
 
   -- Also busy in the cycle where a new request arrives, so that slow_devices
@@ -139,7 +155,7 @@ begin
                 ready_toggle <= not ready_toggle;
                 busy_int     <= '0';
               else
-                ddram_addr <= "0011" & "00" & std_logic_vector(pend_addr(25 downto 3));
+                ddram_addr <= ddr_word(pend_addr(26 downto 3));
                 ddram_rd   <= '1';
                 state      <= READ_REQ;
               end if;
@@ -150,7 +166,7 @@ begin
                 latched_addr  <= pend_addr;
                 wdata_latched <= pend_data;
                 byte_idx := to_integer(pend_addr(2 downto 0));
-                ddram_addr <= "0011" & "00" & std_logic_vector(pend_addr(25 downto 3));
+                ddram_addr <= ddr_word(pend_addr(26 downto 3));
                 ddram_din  <= (others => '0');
                 ddram_din(byte_idx*8+7 downto byte_idx*8) <= std_logic_vector(pend_data);
                 ddram_be   <= (others => '0');
@@ -165,7 +181,7 @@ begin
                 busy_int     <= '1';
                 silent_read  <= '1';
                 latched_addr <= (line_addr - 1) & "000";
-                ddram_addr   <= "0011" & "00" & std_logic_vector(line_addr(25 downto 3) - 1);
+                ddram_addr   <= ddr_word(line_addr - 1);
                 ddram_rd     <= '1';
                 state        <= READ_REQ;
               end if;
@@ -175,7 +191,7 @@ begin
               busy_int     <= '1';
               silent_read  <= '1';
               latched_addr <= (line_addr + 1) & "000";
-              ddram_addr   <= "0011" & "00" & std_logic_vector(line_addr(25 downto 3) + 1);
+              ddram_addr   <= ddr_word(line_addr + 1);
               ddram_rd     <= '1';
               state        <= READ_REQ;
             end if;
