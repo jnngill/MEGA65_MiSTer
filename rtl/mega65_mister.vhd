@@ -1,0 +1,542 @@
+-- MEGA65 MiSTer port: board-level container.
+-- Plays the role of mega65r6.vhdl: wires the upstream "machine" together with
+-- slow_devices (attic RAM / cartridge bus) and the attic RAM controller (DDR3
+-- by default, or the SDRAM board), and
+-- exposes plain signals to the MiSTer top (MEGA65.sv).
+--
+-- Copyright (C) 2026 Shaeon (Carlos Palmero)
+-- Based on mega65r6.vhdl from MEGA65/mega65-core (LGPL-3.0).
+
+library ieee;
+use ieee.std_logic_1164.all;
+use ieee.numeric_std.all;
+use work.cputypes.all;
+
+entity mega65_mister is
+  generic (
+    -- 1: attic RAM in the DDR3 (no SDRAM board needed)
+    -- 0: attic RAM in the SDRAM board (sdram_controller)
+    attic_in_ddr3 : integer := 1
+    );
+  port (
+    clock27     : in  std_logic;
+    cpuclock    : in  std_logic;   -- 40.5 MHz
+    pixelclock  : in  std_logic;   -- 81 MHz
+    clock162    : in  std_logic;
+    clock162m   : in  std_logic;   -- 162 MHz shifted (SDRAM read)
+    clock50     : in  std_logic;
+
+    reset_n     : in  std_logic;   -- active low reset request
+
+    -- PS/2 keyboard (from hps_io)
+    key_up      : in  std_logic;   -- cursor up held (active high)
+    key_left    : in  std_logic;   -- cursor left held (active high)
+    ps2_clk     : in  std_logic;
+    ps2_data    : in  std_logic;
+
+    -- Joysticks, active high: fire, up, down, left, right
+    joy_a       : in  std_logic_vector(4 downto 0);
+    joy_b       : in  std_logic_vector(4 downto 0);
+
+    -- Video (clock27 domain, one pixel per clock27 cycle)
+    red         : out unsigned(7 downto 0);
+    green       : out unsigned(7 downto 0);
+    blue        : out unsigned(7 downto 0);
+    hsync       : out std_logic;
+    vsync       : out std_logic;
+    de          : out std_logic;
+    pal50       : out std_logic;
+
+    -- Audio (signed)
+    audio_l     : out std_logic_vector(19 downto 0);
+    audio_r     : out std_logic_vector(19 downto 0);
+
+    -- SD card (SPI, to the MiSTer SD emulation)
+    sd_cs_n     : out std_logic;
+    sd_sclk     : out std_logic;
+    sd_mosi     : out std_logic;
+    sd_miso     : in  std_logic;
+
+    led         : out std_logic;
+    cpu_reset_n : out std_logic;   -- MEGA65 internal reset (for diagnostics)
+
+    -- MiSTer RTC (hps_io RTC[55:0], BCD: sec, min, hour, date, month,
+    -- year-2000, weekday 0-6 from Sunday), the same as the MEGA65 RTC
+    rtc : in std_logic_vector(55 downto 0);
+
+    -- D81 mounted from the MiSTer menu as the disk in drive 0 (unit 8);
+    -- its sectors are at SD card sector D81_SECTOR (see MEGA65.sv)
+    d81_mounted  : in std_logic;
+    d81_readonly : in std_logic;
+
+    -- SDRAM (attic RAM)
+    sdram_a     : out   unsigned(12 downto 0);
+    sdram_ba    : out   unsigned(1 downto 0);
+    sdram_dq    : inout unsigned(15 downto 0);
+    sdram_cke   : out   std_logic;
+    sdram_cs_n  : out   std_logic;
+    sdram_ras_n : out   std_logic;
+    sdram_cas_n : out   std_logic;
+    sdram_we_n  : out   std_logic;
+    sdram_dqml  : out   std_logic;
+    sdram_dqmh  : out   std_logic;
+
+    -- DDR3 (attic RAM when attic_in_ddr3 = 1), clocked by pixelclock
+    ddram_busy       : in  std_logic;
+    ddram_burstcnt   : out std_logic_vector(7 downto 0);
+    ddram_addr       : out std_logic_vector(28 downto 0);
+    ddram_dout       : in  std_logic_vector(63 downto 0);
+    ddram_dout_ready : in  std_logic;
+    ddram_rd         : out std_logic;
+    ddram_din        : out std_logic_vector(63 downto 0);
+    ddram_be         : out std_logic_vector(7 downto 0);
+    ddram_we         : out std_logic
+    );
+end mega65_mister;
+
+architecture rtl of mega65_mister is
+
+  -- The MEGA65 core is built with the "wukong" target: it has no IEC bus,
+  -- ethernet or board-specific I2C peripherals, which is what we want here.
+  constant TARGET : mega65_target_t := wukong;
+
+  signal btncpureset : std_logic := '0';
+  signal reset_out   : std_logic;
+
+  signal irq_out, nmi_out : std_logic;
+  signal cpu_exrom, cpu_game : std_logic;
+  signal sector_buffer_mapped : std_logic;
+
+  signal joy3, joy4 : std_logic_vector(4 downto 0);
+  signal machine_led : std_logic_vector(15 downto 0);
+  signal fm_left, fm_right : signed(15 downto 0);
+  signal cart_access_count : unsigned(7 downto 0);
+
+  signal slow_access_request_toggle : std_logic;
+  signal slow_access_ready_toggle   : std_logic;
+  signal slow_access_write          : std_logic;
+  signal slow_access_address        : unsigned(27 downto 0);
+  signal slow_access_wdata          : unsigned(7 downto 0);
+  signal slow_access_rdata          : unsigned(7 downto 0);
+  signal slow_prefetched_request_toggle : std_logic;
+  signal slow_prefetched_data       : unsigned(7 downto 0);
+  signal slow_prefetched_address    : unsigned(26 downto 0);
+
+  signal expansionram_read  : std_logic;
+  signal expansionram_write : std_logic;
+  signal expansionram_rdata : unsigned(7 downto 0);
+  signal expansionram_wdata : unsigned(7 downto 0);
+  signal expansionram_address : unsigned(26 downto 0);
+  signal expansionram_data_ready_toggle : std_logic;
+  signal expansionram_busy : std_logic;
+  signal expansionram_current_cache_line : cache_row_t;
+  signal expansionram_current_cache_line_address : unsigned(26 downto 3);
+  signal expansionram_current_cache_line_valid : std_logic;
+  signal expansionram_current_cache_line_next_toggle : std_logic;
+  signal expansionram_current_cache_line_prev_toggle : std_logic;
+
+  signal hyper_addr : unsigned(18 downto 3);
+  signal hyper_request_toggle : std_logic;
+  signal viciv_attic_data : unsigned(7 downto 0);
+  signal viciv_attic_data_strobe : std_logic;
+  signal sdram_slow_clock : std_logic;
+
+  -- Cartridge port (no physical cartridge on MiSTer)
+  signal cart_ba, cart_rw, cart_roml, cart_romh, cart_io1, cart_io2 : std_logic;
+  signal cart_d : unsigned(7 downto 0);
+  signal cart_a : unsigned(15 downto 0);
+  signal qspidb_dummy : unsigned(3 downto 0);
+
+  -- Keyboard matrix (unused: PS/2 is used instead)
+  signal column : std_logic_vector(8 downto 0);
+
+  signal j21out : std_logic_vector(11 downto 0);
+  signal board_sda, board_scl, grove_sda, grove_scl, eth_mdio : std_logic;
+
+  signal portp : unsigned(7 downto 0);
+  signal v_hdmi_hsync : std_logic;
+
+  signal irq_combined, nmi_combined : std_logic;
+
+  signal rtc_valid : std_logic;
+  signal rtc_bcd   : unsigned(55 downto 0);
+
+begin
+
+  -- MiSTer sends the RTC once Linux knows the time; until then it is zero
+  rtc_valid <= '1' when rtc(31 downto 24) /= x"00" else '0';
+  rtc_bcd   <= unsigned(rtc);
+
+
+  process(cpuclock)
+  begin
+    if rising_edge(cpuclock) then
+      btncpureset <= reset_n;
+    end if;
+  end process;
+
+  irq_combined <= irq_out;
+  nmi_combined <= nmi_out;
+  led <= portp(4);
+
+  attic_ddr3: if attic_in_ddr3 = 1 generate
+    ddr3ctrl0: entity work.ddr3_attic
+      port map (
+        clk => pixelclock,
+        reset => '0',
+
+        address => expansionram_address,
+        wdata => expansionram_wdata,
+        read_request => expansionram_read,
+        write_request => expansionram_write,
+        rdata => expansionram_rdata,
+        data_ready_toggle => expansionram_data_ready_toggle,
+        busy => expansionram_busy,
+
+        current_cache_line => expansionram_current_cache_line,
+        current_cache_line_address => expansionram_current_cache_line_address,
+        current_cache_line_valid => expansionram_current_cache_line_valid,
+        expansionram_current_cache_line_next_toggle => expansionram_current_cache_line_next_toggle,
+        expansionram_current_cache_line_prev_toggle => expansionram_current_cache_line_prev_toggle,
+
+        ddram_busy => ddram_busy,
+        ddram_burstcnt => ddram_burstcnt,
+        ddram_addr => ddram_addr,
+        ddram_dout => ddram_dout,
+        ddram_dout_ready => ddram_dout_ready,
+        ddram_rd => ddram_rd,
+        ddram_din => ddram_din,
+        ddram_be => ddram_be,
+        ddram_we => ddram_we
+        );
+
+    -- The VIC-IV attic line fetch is not implemented by the SDRAM
+    -- controller either (its outputs stay at their defaults)
+    viciv_attic_data        <= x"00";
+    viciv_attic_data_strobe <= '0';
+
+    -- SDRAM board unused
+    sdram_a     <= (others => '0');
+    sdram_ba    <= (others => '0');
+    sdram_dq    <= (others => 'Z');
+    sdram_cke   <= '0';
+    sdram_cs_n  <= '1';
+    sdram_ras_n <= '1';
+    sdram_cas_n <= '1';
+    sdram_we_n  <= '1';
+    sdram_dqml  <= '1';
+    sdram_dqmh  <= '1';
+  end generate;
+
+  attic_sdram: if attic_in_ddr3 /= 1 generate
+    sdramctrl0: entity work.sdram_controller
+      port map (
+        pixelclock => pixelclock,
+        identical_clocks => sdram_slow_clock,
+        clock162 => clock162,
+        clock162r => clock162m,
+
+        viciv_addr => hyper_addr,
+        viciv_request_toggle => hyper_request_toggle,
+        viciv_data_out => viciv_attic_data,
+        viciv_data_strobe => viciv_attic_data_strobe,
+
+        address => expansionram_address,
+        wdata => expansionram_wdata,
+        read_request => expansionram_read,
+        write_request => expansionram_write,
+        rdata => expansionram_rdata,
+        data_ready_toggle => expansionram_data_ready_toggle,
+        busy => expansionram_busy,
+
+        current_cache_line => expansionram_current_cache_line,
+        current_cache_line_address => expansionram_current_cache_line_address,
+        current_cache_line_valid => expansionram_current_cache_line_valid,
+        expansionram_current_cache_line_next_toggle => expansionram_current_cache_line_next_toggle,
+        expansionram_current_cache_line_prev_toggle => expansionram_current_cache_line_prev_toggle,
+
+        sdram_a => sdram_a,
+        sdram_ba => sdram_ba,
+        sdram_dq => sdram_dq,
+        sdram_cke => sdram_cke,
+        sdram_cs_n => sdram_cs_n,
+        sdram_ras_n => sdram_ras_n,
+        sdram_cas_n => sdram_cas_n,
+        sdram_we_n => sdram_we_n,
+        sdram_dqml => sdram_dqml,
+        sdram_dqmh => sdram_dqmh
+        );
+
+
+    ddram_burstcnt <= (others => '0');
+    ddram_addr     <= (others => '0');
+    ddram_rd       <= '0';
+    ddram_din      <= (others => '0');
+    ddram_be       <= (others => '0');
+    ddram_we       <= '0';
+  end generate;
+
+  slow_devices0: entity work.slow_devices
+    -- The DDR3 is shared with Linux and the scaler through the HPS bridge:
+    -- a read can take well over the default 128 cycles (1.6 us). After a
+    -- timeout slow_devices returns a debug byte, and the late answer then
+    -- puts its ready toggle out of step, so every later read was wrong.
+    generic map (target => TARGET,
+                 expansionram_timeout => 65535)
+    port map (
+      cpuclock => cpuclock,
+      pixelclock => pixelclock,
+      reset => reset_out,
+      cpu_exrom => cpu_exrom,
+      cpu_game => cpu_game,
+      sector_buffer_mapped => sector_buffer_mapped,
+
+      irq_out => irq_out,
+      nmi_out => nmi_out,
+
+      joya => joy3,
+      joyb => joy4,
+
+      fm_left => fm_left,
+      fm_right => fm_right,
+
+      cart_access_count => cart_access_count,
+
+      slow_access_request_toggle => slow_access_request_toggle,
+      slow_access_ready_toggle => slow_access_ready_toggle,
+      slow_access_write => slow_access_write,
+      slow_access_address => slow_access_address,
+      slow_access_wdata => slow_access_wdata,
+      slow_access_rdata => slow_access_rdata,
+
+      slow_prefetched_address => slow_prefetched_address,
+      slow_prefetched_data => slow_prefetched_data,
+      slow_prefetched_request_toggle => slow_prefetched_request_toggle,
+
+      expansionram_data_ready_toggle => expansionram_data_ready_toggle,
+      expansionram_busy => expansionram_busy,
+      expansionram_read => expansionram_read,
+      expansionram_write => expansionram_write,
+      expansionram_address => expansionram_address,
+      expansionram_rdata => expansionram_rdata,
+      expansionram_wdata => expansionram_wdata,
+
+      expansionram_current_cache_line => expansionram_current_cache_line,
+      expansionram_current_cache_line_address => expansionram_current_cache_line_address,
+
+      QspiDB => qspidb_dummy,
+
+      cart_nmi => '1',
+      cart_irq => '1',
+      cart_dma => '1',
+      cart_exrom => '1',
+      cart_game => '1',
+      cart_ba => cart_ba,
+      cart_rw => cart_rw,
+      cart_roml => cart_roml,
+      cart_romh => cart_romh,
+      cart_io1 => cart_io1,
+      cart_io2 => cart_io2,
+      cart_d_in => x"FF",
+      cart_d => cart_d,
+      cart_a => cart_a
+      );
+
+  machine0: entity work.machine
+    generic map (cpu_frequency => 40500000,
+                 target => TARGET,
+                 num_eth_rx_buffers => 4,
+                 hyper_installed => true,
+                 -- The CPU reading attic RAM straight from the controller's
+                 -- cache line gave corrupted data (Benitoss found the same
+                 -- on the Poseidon); reads go through slow_devices instead.
+                 -- Software can still turn it on with $D7FE.2.
+                 slow_cache_default => '0',
+                 -- Blocks with no use on MiSTer (and no room for them)
+                 with_monitor => false,
+                 with_overlays => false,
+                 with_buffered_uart => false,
+                 with_touch => false,
+                 with_real_floppy => false)
+    port map (
+      pixelclock => pixelclock,
+      cpuclock   => cpuclock,
+      uartclock  => cpuclock,
+      clock162   => clock162,
+      clock200   => clock162,       -- only used by ethernet (absent)
+      clock27    => clock27,
+      clock50mhz => clock50,
+
+      sdram_t_or_hyperram_f => open,  -- we always use the SDRAM
+      sdram_slow_clock => sdram_slow_clock,
+
+      pal50_select_out => pal50,
+
+      hyper_addr => hyper_addr,
+      hyper_request_toggle => hyper_request_toggle,
+      hyper_data => viciv_attic_data,
+      hyper_data_strobe => viciv_attic_data_strobe,
+
+      j21out => j21out,
+
+      kbd_datestamp => (others => '0'),
+      kbd_commit => (others => '0'),
+
+      btncpureset => btncpureset,
+      reset_out => reset_out,
+      irq => irq_combined,
+      nmi => nmi_combined,
+      restore_key => '1',
+      sector_buffer_mapped => sector_buffer_mapped,
+
+      qspidb_in => (others => '1'),
+
+      joy3 => joy3,
+      joy4 => joy4,
+
+      fm_left => fm_left,
+      fm_right => fm_right,
+
+      no_hyppo => '0',
+
+      vsync           => vsync,
+      vga_hsync       => open,
+      hdmi_hsync      => v_hdmi_hsync,
+      vgared          => red,
+      vgagreen        => green,
+      vgablue         => blue,
+      hdmi_dataenable => de,
+
+      iec_data_external => '1',
+      iec_clk_external  => '1',
+      iec_srq_external  => '1',
+      iec_bus_active    => '0',
+
+      buffereduart_ringindicate => (others => '0'),
+
+      porta_pins => column(7 downto 0),
+      -- No physical keyboard: the rows read high (no key pressed).
+      portb_pins => (others => '1'),
+      keyboard_column8 => column(8),
+      caps_lock_key => '1',
+      -- C65 cursor left/up keys of the physical keyboard: '1' means pressed
+      -- (keyboard_to_matrix then holds right shift + cursor right/down), so
+      -- they must be '0' as in mega65r6.vhdl.
+
+      -- The MEGA65 ROMs only read the RTC ($FFD7110) when $D629 is below
+      -- $0A (a MEGA65 board), so report model 6 (R6) instead of the wukong
+      -- ID; nothing else in hyppo or the ROMs depends on it.
+      ext_disk0_mounted => d81_mounted,
+      ext_disk0_sector => x"7F000000",
+      ext_disk0_write_protected => d81_readonly,
+
+      rtc_valid => rtc_valid,
+      rtc_bcd => rtc_bcd,
+      model_id_override => x"06",
+      led => machine_led,
+      keyleft => key_left,
+      keyup => key_up,
+
+      fa_fire  => not joy_a(4),
+      fa_up    => not joy_a(3),
+      fa_down  => not joy_a(2),
+      fa_left  => not joy_a(1),
+      fa_right => not joy_a(0),
+      fb_fire  => not joy_b(4),
+      fb_up    => not joy_b(3),
+      fb_down  => not joy_b(2),
+      fb_left  => not joy_b(1),
+      fb_right => not joy_b(0),
+
+      fa_potx => '0',
+      fa_poty => '0',
+      fb_potx => '0',
+      fb_poty => '0',
+
+      f_index => '1',
+      f_track0 => '1',
+      f_writeprotect => '1',
+      f_rdata => '1',
+      f_diskchanged => '1',
+
+      eth_mdio => eth_mdio,
+      eth_rxd => "00",
+      eth_rxer => '0',
+      eth_rxdv => '0',
+      eth_interrupt => '0',
+
+      -- SD card on bus 0, the internal card (hyppo tries bus 1, the external
+      -- microSD, first; it is not connected here)
+      cs_bo => sd_cs_n,
+      sclk_o => sd_sclk,
+      mosi_o => sd_mosi,
+      miso_i => sd_miso,
+      cs2_bo => open,
+      sclk2_o => open,
+      mosi2_o => open,
+      miso2_i => '1',
+
+      slow_access_request_toggle => slow_access_request_toggle,
+      slow_access_ready_toggle => slow_access_ready_toggle,
+      slow_access_address => slow_access_address,
+      slow_access_write => slow_access_write,
+      slow_access_wdata => slow_access_wdata,
+      slow_access_rdata => slow_access_rdata,
+
+      slow_prefetched_address => slow_prefetched_address,
+      slow_prefetched_data => slow_prefetched_data,
+      slow_prefetched_request_toggle => slow_prefetched_request_toggle,
+
+      slowram_cache_line => expansionram_current_cache_line,
+      slowram_cache_line_valid => expansionram_current_cache_line_valid,
+      slowram_cache_line_addr => expansionram_current_cache_line_address,
+      slowram_cache_line_inc_toggle => expansionram_current_cache_line_next_toggle,
+      slowram_cache_line_dec_toggle => expansionram_current_cache_line_prev_toggle,
+
+      cpu_exrom => cpu_exrom,
+      cpu_game => cpu_game,
+      cart_access_count => cart_access_count,
+
+      aclMISO => '1',
+      aclInt1 => '1',
+      aclInt2 => '1',
+
+      micData0 => '1',
+      micData1 => '1',
+
+      audio_left => audio_l,
+      audio_right => audio_r,
+
+      board_sda => board_sda,
+      board_scl => board_scl,
+      grove_sda => grove_sda,
+      grove_scl => grove_scl,
+
+      portp_out => portp,
+
+      ps2data  => ps2_data,
+      ps2clock => ps2_clk,
+
+      fpga_temperature => (others => '0'),
+
+      RsRx => '1',
+
+      tmpint => '1',
+      tmpct => '1',
+
+      widget_matrix_col_idx => open,
+      widget_matrix_col => (others => '1'),
+      widget_restore => '1',
+      widget_capslock => '1',
+      widget_joya => (others => '1'),
+      widget_joyb => (others => '1'),
+
+      sw => (others => '0'),
+      dipsw => (others => '0'),
+      btn => (others => '1')
+      );
+
+  hsync <= v_hdmi_hsync;
+  cpu_reset_n <= reset_out;
+
+end rtl;

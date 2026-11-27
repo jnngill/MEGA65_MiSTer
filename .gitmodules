@@ -1,0 +1,7 @@
+[submodule "rtl/mega65-core"]
+	path = rtl/mega65-core
+	url = https://github.com/shaeon/mega65-core
+	branch = mister
+[submodule "rtl/verilog-mos-sid"]
+	path = rtl/verilog-mos-sid
+	url = https://github.com/rampa069/verilog-mos-sid
