@@ -54,7 +54,14 @@ on the [MEGA65 Filehost](https://files.mega65.org). Release archives are
 | F9 - F14 | F9, F11, F12 |
 | ESC | Print Screen |
 
-The keypad numbers are joystick 1.
+Keys go by position, not by what is printed on them (the C64/MEGA65
+symbols sit where they are on a US keyboard). F2, F4, F6 and F8 are SHIFT +
+F1, F3, F5 and F7, as on the MEGA65.
+
+Keypad: 7, 9, 1 and 3 are joystick 1 up, left, down and right, 0 is its fire
+and 5 is joystick 2 fire. **Num Lock** is also HELP and switches the cursor
+keys between cursor keys and joystick 2: if the cursor keys stop working,
+press Num Lock again.
 
 ### BASIC 65 disk commands
 

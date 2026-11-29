@@ -54,7 +54,14 @@ hay que descomprimirlas antes.
 | F9 - F14 | F9, F11, F12 |
 | ESC | Impr Pant |
 
-Los números del teclado numérico son el joystick 1.
+Las teclas van por posición, no por lo que pone en ellas. Con un teclado
+español, además: º → ←, ' → +, ¡ → −, ` → @, + → *, Ñ → :, ´ → ;, Ç → =,
+- → /. F2, F4, F6 y F8 son Mayús + F1, F3, F5 y F7, como en el MEGA65.
+
+Teclado numérico: 7, 9, 1 y 3 son arriba, izquierda, abajo y derecha del
+joystick 1, 0 es su disparo y 5 el disparo del joystick 2. **Bloq Num** es
+también HELP y además cambia los cursores entre cursores y joystick 2: si los
+cursores dejan de funcionar, pulsa Bloq Num otra vez.
 
 ### Comandos de disco de BASIC 65
 
