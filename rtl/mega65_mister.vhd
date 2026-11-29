@@ -36,6 +36,7 @@ entity mega65_mister is
     -- PS/2 keyboard (from hps_io)
     key_up      : in  std_logic;   -- cursor up held (active high)
     key_left    : in  std_logic;   -- cursor left held (active high)
+    no_scanlines : in std_logic;   -- OSD: CRT scan-line emulation off
     ps2_clk     : in  std_logic;
     ps2_data    : in  std_logic;
 
@@ -455,6 +456,7 @@ begin
       rtc_valid => rtc_valid,
       rtc_bcd => rtc_bcd,
       model_id_override => x"06",
+      palemu_disable => no_scanlines,
       led => machine_led,
       keyleft => key_left,
       keyup => key_up,

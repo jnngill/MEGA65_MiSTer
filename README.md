@@ -34,6 +34,7 @@ on the [MEGA65 Filehost](https://files.mega65.org). Release archives are
 | Mount SD card | The SD card image (internal card of the MEGA65) |
 | Drive 8 (D81) | A D81 in the floppy drive (unit 8). While it is mounted it replaces whatever image the MEGA65 had in drive 0, like a disk in the real drive; unmounting it leaves the drive empty. Read-only files are write-protected disks. It needs the SD card image to be mounted too. |
 | Aspect ratio, Swap Joysticks | |
+| CRT scanlines | *MEGA65 setting* leaves the VIC-IV CRT emulation ($D054.5) as the MEGA65 sets it (on, unless changed); *Off* removes the scanlines whatever $D054.5 says. The MEGA65 only applies the setting saved in the Configuration Utility when the SD card has a MEGA65 system partition, which the images made with `m65sd.py` do not have, so this is the way to turn them off for good |
 | Reset | Same as the reset button |
 
 ### Keyboard

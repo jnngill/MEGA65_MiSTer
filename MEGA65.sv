@@ -46,6 +46,7 @@ localparam CONF_STR = {
 	"-;",
 	"O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
 	"O[3],Swap Joysticks,No,Yes;",
+	"O[4],CRT scanlines,MEGA65 setting,Off;",
 	"-;",
 	"T[0],Reset;",
 	"R[0],Reset and close OSD;",
@@ -289,6 +290,7 @@ mega65_mister #(.attic_in_ddr3(ATTIC_DDR3), .attic_base_mb(ATTIC_BASE_MB), .atti
 
 	.key_up(key_up),
 	.key_left(key_left),
+	.no_scanlines(status[4]),
 	.ps2_clk(ps2_kbd_clk),
 	.ps2_data(ps2_kbd_data),
 
