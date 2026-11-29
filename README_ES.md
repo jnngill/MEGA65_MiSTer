@@ -125,6 +125,36 @@ con pequeños cambios pensados para poder subirlos al proyecto original (los
 puertos y parámetros nuevos tienen valores por defecto, así que las placas del
 MEGA65 compilan igual). Más detalles en el [README en inglés](README.md).
 
+## RAM attic: DDR3 o SDRAM
+
+La RAM de expansión ("attic") del MEGA65, en $8000000, va normalmente en la
+DDR3 (`rtl/port/ddr3_attic.vhd`), así que no hace falta placa SDRAM: 64 MB en
+la dirección $30000000 de la DDR3 en la DE10-Nano y en $10000000 en la
+Chameleon96.
+
+También puede ir en la placa SDRAM de MiSTer, con el controlador de SDRAM del
+propio MEGA65 (`rtl/port/sdram_controller.vhd`, a 162 MHz), añadiendo a `MEGA65.qsf`:
+
+```
+set_global_assignment -name VERILOG_MACRO "MEGA65_ATTIC_SDRAM=1"
+set_global_assignment -name VERILOG_MACRO "MEGA65_SDRAM_READ_WAIT=0"
+```
+
+Con la SDRAM la RAM attic es de 32 MB, que tienen todas las placas SDRAM de
+MiSTer (valen las de 32, 64 y 128 MB). El controlador está ajustado como lo
+hizo Benitoss para la Poseidon y la NeptUNO (commit c1ada0b de Mega65_Altera):
+la SDRAM se inicializa al arrancar (200 µs y ocho refrescos), columnas de 9
+bits, reloj de la SDRAM a 180 grados y la caché de la CPU para la attic
+apagada ($D7FE.2), con $D7FE.4 = 1. A diferencia de su versión, el intervalo
+de refresco se queda en 7,8 µs (8K refrescos cada 64 ms, lo que piden tanto la
+W9825G6KH como la AS4C16M16SA), y A9 va a 0 en los comandos de columna para
+que las placas de 64 y 128 MB no vean un bit de columna suelto.
+
+`MEGA65_SDRAM_READ_WAIT` (0, 1 o 2) añade ciclos de espera entre la orden de
+lectura y el primer dato. 0 es el valor de Benitoss; la placa de MiSTer tiene
+pistas más largas, así que si falla la prueba de la attic prueba con 1 y luego
+con 2 (2 es lo que usan las placas del MEGA65).
+
 ## Chameleon96
 
 La versión para la Chameleon96 (512 MB de DDR3, Template_MiSTer_ch96 de Manuel

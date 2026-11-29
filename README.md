@@ -166,11 +166,31 @@ Chameleon96 Linux keeps for the FPGA.
 
 ## Attic RAM
 
-The MEGA65 expansion ("attic") RAM at $8000000 lives in the DE10-Nano DDR3
-(`rtl/port/ddr3_attic.vhd`, at DDR3 address $30000000), so no SDRAM board is
-needed. To use the SDRAM board instead (the controller adapted by Benitoss for
-the W9825G6KH), add `set_global_assignment -name VERILOG_MACRO
-"MEGA65_ATTIC_SDRAM=1"` to `MEGA65.qsf`.
+The MEGA65 expansion ("attic") RAM at $8000000 normally lives in the DDR3
+(`rtl/port/ddr3_attic.vhd`), so no SDRAM board is needed: 64 MB at DDR3
+address $30000000 on the DE10-Nano, $10000000 on the Chameleon96.
+
+It can go in the MiSTer SDRAM board instead, with the MEGA65's own SDRAM
+controller (`rtl/port/sdram_controller.vhd`, at 162 MHz), by adding to `MEGA65.qsf`:
+
+```
+set_global_assignment -name VERILOG_MACRO "MEGA65_ATTIC_SDRAM=1"
+set_global_assignment -name VERILOG_MACRO "MEGA65_SDRAM_READ_WAIT=0"
+```
+
+With the SDRAM the attic RAM is 32 MB, which every MiSTer SDRAM board has
+(32, 64 and 128 MB boards all work). The controller is set up as Benitoss did
+for the Poseidon/NeptUNO (commit c1ada0b of Mega65_Altera): SDRAM
+initialised at power-up (200 us, eight refreshes), 9-bit columns, SDRAM clock
+at 180 degrees and the CPU attic cache off ($D7FE.2) with $D7FE.4 = 1. Unlike
+his version, the refresh interval stays at 7.8 us (8K refreshes every 64 ms,
+what both the W9825G6KH and the AS4C16M16SA ask for), and A9 is driven low in
+column commands so 64 and 128 MB boards do not see a stray column bit.
+
+`MEGA65_SDRAM_READ_WAIT` (0, 1 or 2) adds wait states between the read command
+and the first data word. 0 is Benitoss's value; the MiSTer board has longer
+traces, so if the attic test fails try 1 and then 2 (2 is what the MEGA65
+boards use).
 
 ## Resources
 
