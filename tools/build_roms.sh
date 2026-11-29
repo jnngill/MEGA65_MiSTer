@@ -4,6 +4,7 @@
 #   hyppo.mif   - HICKUP.M65 (hypervisor), assembled with the MEGA65 acme
 #   charrom.mif - VIC-II character ROM, from assets/8x8font.png
 #   palette.mif - VIC-IV palette defaults, from src/vhdl/ram32x1024.vhdl
+#   colourram.mif - utility menu entries (Configure MEGA65, keyboard test)
 #   shadowram.mif - chip RAM with the free OpenROMs (src/open-roms) at $20000,
 #                 used when there is no MEGA65.ROM on the SD card, and a
 #                 flash menu stub at $50000 and onboarding stub at $40000
@@ -27,6 +28,13 @@ cp bin/HICKUP.M65 "$TMP/HICKUP.M65"
 
 git submodule update --init --depth 1 src/open-roms
 cp src/open-roms/bin/mega65.rom "$TMP/openroms.rom"
+
+# Utilities the hypervisor offers in the utility menu (ALT on reset). The
+# MEGA65 keeps them in the colour RAM from $0850 (bitstream contents); built
+# here with cc65 and Ophis from the submodules.
+git submodule update --init --depth 1 cc65 Ophis
+make -s src/utilities/mega65_config.prg src/utilities/mega65_keyboardtest.prg >/dev/null
+cp src/utilities/mega65_config.prg src/utilities/mega65_keyboardtest.prg "$TMP/"
 
 gcc -O2 -o "$TMP/pngprepare" src/tools/pngprepare/pngprepare.c -lpng 2>/dev/null
 "$TMP/pngprepare" charrom assets/8x8font.png "$TMP/charrom.vhdl" >/dev/null
@@ -106,6 +114,28 @@ onb = vic4 + bytes([0xA9, 0x4C,            # LDA #$4C
              0x6C, 0x80, 0xCF])            # JMP ($CF80)
 chip[0x4000E:0x4000E + len(onb)] = onb
 mif(out + '/shadowram.mif', chip, 393216)
+# Colour RAM: the utility list the hypervisor reads from $0850 (the format
+# of src/tools/utilpacker). The MEGA65 build packs them with exomizer and
+# includes the SD card formatter; here they are stored as they are (the
+# formatter does not fit uncompressed and images are made with
+# tools/m65sd.py anyway). Each entry: "M65U", name (32), length, entry
+# point (from the BASIC SYS line), own offset and next offset (16 bit each),
+# then the PRG, which the hypervisor copies to $07FF.
+cram = bytearray(32768)
+off = 2048 + 80
+for util in ('mega65_config.prg', 'mega65_keyboardtest.prg'):
+    body = open(tmp + '/' + util, 'rb').read()
+    m = re.search(rb'PROP\.M65U\.NAME=([^\x00]{1,31})', body)
+    sysm = re.search(rb'\x9e([0-9]{4,5})', body[:256])
+    entry = int(sysm.group(1))
+    nxt = off + 44 + len(body)
+    hdr = b'M65U' + m.group(1).ljust(32, b'\x00') + bytes([
+        len(body) & 0xFF, len(body) >> 8, entry & 0xFF, entry >> 8,
+        off & 0xFF, off >> 8, nxt & 0xFF, nxt >> 8])
+    cram[off:nxt] = hdr + body
+    off = nxt
+assert off <= 32768
+mif(out + '/colourram.mif', cram, 32768)
 pal_src = open(core + '/src/vhdl/ram32x1024.vhdl').read()
 pal_body = pal_src[pal_src.index('shared variable RAM'):pal_src.index('others =>')]
 pal = [int(x, 16) for x in re.findall(r'X"([0-9a-fA-F]{8})"', pal_body)]
@@ -116,5 +146,5 @@ with open(out + '/palette.mif', 'w') as f:
     for i, v in enumerate(pal):
         f.write('  %X : %08X;\n' % (i, v))
     f.write('END;\n')
-print('hyppo.mif, charrom.mif, palette.mif, shadowram.mif written')
+print('hyppo.mif, charrom.mif, palette.mif, shadowram.mif, colourram.mif written')
 PY
