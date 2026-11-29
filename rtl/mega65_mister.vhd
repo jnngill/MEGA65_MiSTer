@@ -378,7 +378,8 @@ begin
                  sdram_default => sdram_flag,
                  -- Blocks with no use on MiSTer (and no room for them)
                  with_monitor => false,
-                 with_overlays => false,
+                 with_overlays => true,
+                 with_matrix_mode => false,
                  with_buffered_uart => false,
                  with_touch => false,
                  with_real_floppy => false)
