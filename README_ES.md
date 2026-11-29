@@ -36,6 +36,7 @@ hay que descomprimirlas antes.
 | Aspect ratio, Swap Joysticks | Proporción de pantalla e intercambio de joysticks |
 | CRT scanlines | *MEGA65 setting* deja la emulación CRT del VIC-IV ($D054.5) como la pone el MEGA65 (activada, salvo que se cambie); *Off* quita las scanlines diga lo que diga $D054.5. El MEGA65 solo aplica lo que se guarda en la utilidad de configuración si la SD tiene partición de sistema del MEGA65, y las imágenes hechas con `m65sd.py` no la tienen, así que esta es la forma de quitarlas siempre |
 | Reset | Como el botón de reset |
+| Reset to utility menu | Reset con ALT pulsada 3 s, que en la máquina real es ALT al encenderla: el menú de utilidades (configuración, formateo de la SD, etc.). También vale mantener ALT (o las dos SHIFT) en un reset normal. En el MEGA65 el hipervisor desactiva el menú de utilidades en cuanto arranca el BASIC hasta el siguiente apagado; aquí sigue disponible, porque en MiSTer un reset es lo más parecido a apagar y encender |
 
 ### Teclado
 

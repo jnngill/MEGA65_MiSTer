@@ -36,6 +36,7 @@ on the [MEGA65 Filehost](https://files.mega65.org). Release archives are
 | Aspect ratio, Swap Joysticks | |
 | CRT scanlines | *MEGA65 setting* leaves the VIC-IV CRT emulation ($D054.5) as the MEGA65 sets it (on, unless changed); *Off* removes the scanlines whatever $D054.5 says. The MEGA65 only applies the setting saved in the Configuration Utility when the SD card has a MEGA65 system partition, which the images made with `m65sd.py` do not have, so this is the way to turn them off for good |
 | Reset | Same as the reset button |
+| Reset to utility menu | Resets with ALT held for 3 s, which on the real machine is ALT + power on: the utility menu (configuration, SD card formatter, etc.). Holding ALT (or both SHIFTs) during a normal reset also works. On the MEGA65 the hypervisor disables the utility menu once BASIC has started until the next power cycle; here it stays available, as a reset is the closest MiSTer has to a power cycle |
 
 ### Keyboard
 

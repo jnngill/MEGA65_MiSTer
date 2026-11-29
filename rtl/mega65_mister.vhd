@@ -37,6 +37,7 @@ entity mega65_mister is
     key_up      : in  std_logic;   -- cursor up held (active high)
     key_left    : in  std_logic;   -- cursor left held (active high)
     no_scanlines : in std_logic;   -- OSD: CRT scan-line emulation off
+    key_alt     : in  std_logic;   -- ALT held (OSD: reset to utility menu)
     ps2_clk     : in  std_logic;
     ps2_data    : in  std_logic;
 
@@ -460,6 +461,7 @@ begin
       led => machine_led,
       keyleft => key_left,
       keyup => key_up,
+      keyalt => key_alt,
 
       fa_fire  => not joy_a(4),
       fa_up    => not joy_a(3),

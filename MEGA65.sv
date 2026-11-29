@@ -49,6 +49,7 @@ localparam CONF_STR = {
 	"O[4],CRT scanlines,MEGA65 setting,Off;",
 	"-;",
 	"T[0],Reset;",
+	"T[5],Reset to utility menu;",
 	"R[0],Reset and close OSD;",
 	"-;",
 	"V,v",`BUILD_DATE
@@ -156,7 +157,17 @@ hps_io #(.CONF_STR(CONF_STR), .PS2DIV(2000), .VDNUM(2)) hps_io
 ///////////////////////////////////////////////////////////////////////////
 // Reset
 
-wire reset_req = RESET | status[0] | buttons[1] | ~pll_locked;
+wire reset_req = RESET | status[0] | status[5] | buttons[1] | ~pll_locked;
+
+// "Reset to utility menu": the MEGA65 enters the utility menu when ALT is
+// held while hyppo boots (power on on the real machine). Hold ALT for 3 s
+// after the reset.
+reg [26:0] alt_hold = 0;
+always @(posedge cpuclock) begin
+	if (status[5]) alt_hold <= 27'd121_500_000;
+	else if (alt_hold) alt_hold <= alt_hold - 1'd1;
+end
+wire key_alt = |alt_hold;
 reg  [15:0] reset_cnt = '1;
 always @(posedge cpuclock) begin
 	if (reset_req) reset_cnt <= '1;
@@ -291,6 +302,7 @@ mega65_mister #(.attic_in_ddr3(ATTIC_DDR3), .attic_base_mb(ATTIC_BASE_MB), .atti
 	.key_up(key_up),
 	.key_left(key_left),
 	.no_scanlines(status[4]),
+	.key_alt(key_alt),
 	.ps2_clk(ps2_kbd_clk),
 	.ps2_data(ps2_kbd_data),
 
