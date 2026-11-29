@@ -85,12 +85,21 @@ python3 tools/m65sd.py add MEGA65.vhd GAME.D81 DEMO.D81           # add / replac
 python3 tools/m65sd.py rm  MEGA65.vhd DEMO.D81                    # delete
 python3 tools/m65sd.py get MEGA65.vhd MEGA65.D81                  # copy a file out
 python3 tools/m65sd.py footer card.img                            # make an image attachable in Windows
+python3 tools/m65sd.py copy big.vhd MEGA65.vhd --size 2048        # same files in a new 2 GB image
 ```
+
+To shrink an image (say an 8 GB card dump to 2 GB), `copy` makes a new one of
+the given size with all the files of the old one; cutting the file does not
+work, because the partition table and the FAT describe the full size and
+files can be anywhere in it. The new size is the size of the data: the
+512-byte VHD footer goes after it (2048 MB gives a 2,147,484,160-byte file).
+Keep it at 4095 MB or less if the MiSTer SD card is FAT32 rather than exFAT.
 
 Sources can be files, folders or `.zip` files (e.g. the release zip). Files
 are stored contiguously, which the MEGA65 needs for D81 images, and names
-are 8.3. On Windows, `tools/windows/` has `crear_sd.bat`, `anadir_a_sd.bat`
-and `ver_sd.bat`: drag the files onto them (they work on `MEGA65.vhd` next
+are 8.3. On Windows, `tools/windows/` has `crear_sd.bat`, `anadir_a_sd.bat`,
+`ver_sd.bat` and `reducir_sd.bat` (drag a big image onto it to get a 2 GB
+`MEGA65.vhd`): drag the files onto them (they work on `MEGA65.vhd` next
 to them). The images also carry a VHD footer, so Windows can attach them
 (double click) to copy files by hand.
 
