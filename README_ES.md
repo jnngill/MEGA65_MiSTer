@@ -3,7 +3,7 @@
 Port del core del [MEGA65](https://mega65.org) a la MiSTer (DE10-Nano).
 
 **Estado: en desarrollo.** Arranca la OpenROM y la ROM del MEGA65 (BASIC 65)
-desde una imagen de tarjeta SD, con teclado, joysticks, ratón, RAM attic, el reloj de
+desde una imagen de tarjeta SD, con teclado, joysticks, ratón, puerto serie, RAM attic, el reloj de
 la MiSTer y discos D81 montados desde el menú de la MiSTer. Los detalles
 técnicos del port están en el [README en inglés](README.md).
 
@@ -76,6 +76,27 @@ Teclado numérico: 7, 9, 1 y 3 son arriba, izquierda, abajo y derecha del
 joystick 1, 0 es su disparo y 5 el disparo del joystick 2. **Bloq Num** es
 también HELP y además cambia los cursores entre cursores y joystick 2: si los
 cursores dejan de funcionar, pulsa Bloq Num otra vez.
+
+### Puerto serie
+
+La UART del C65 (`$D600`-`$D609`) está conectada a la UART de la MiSTer. Elige
+un *UART mode* en la página System del OSD (por ejemplo *Modem* para BBS por
+telnet) y su *Baud* (de 300 a 38400). La ROM del MEGA65 no tiene driver RS-232
+(`OPEN 2,2` da DEVICE NOT PRESENT), así que los programas usan los registros
+directamente:
+
+| Registro | |
+|---|---|
+| `$D600` | dato: escribir para enviar, leer para recoger el byte recibido |
+| `$D601` | estado: bit 0 byte recibido, 1 desbordamiento, 3 error de trama, 6 listo para enviar |
+| `$D602` | control: 192 = envío y recepción activos, 8 bits, sin paridad |
+| `$D603`/`$D604` | divisor, byte bajo/alto |
+| `$D609` | 0 = el divisor cuenta ciclos de 81 MHz (baudios = 81000000 / (divisor + 1)), 1 (por defecto) = ciclos de 443,4 kHz |
+
+Por ejemplo, 38400 baudios es `POKE 54793,0` y divisor 2108 (`POKE 54787,60` y
+`POKE 54788,8`); 9600 es 8437 (`POKE 54787,245` y `POKE 54788,32`). El BASIC es
+demasiado lento para leer todos los bytes a 38400; para recibir hace falta una
+rutina en código máquina.
 
 ### Comandos de disco de BASIC 65
 

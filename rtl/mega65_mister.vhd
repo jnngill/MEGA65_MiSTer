@@ -112,6 +112,10 @@ entity mega65_mister is
     ddram_be         : out std_logic_vector(7 downto 0);
     ddram_we         : out std_logic;
 
+    -- C65 UART ($D600), to the MiSTer's UART (serial idles high)
+    uart_rx          : in  std_logic;
+    uart_tx          : out std_logic;
+
     -- Ethernet controller's RMII side, to the virtual PHY (mega65_vphy.sv).
     -- It runs on cpuclock, with clock162 as its 4x clock.
     eth_rxd_in       : in  unsigned(1 downto 0);
@@ -542,6 +546,8 @@ begin
       f_diskchanged => '1',
 
       eth_mdio => eth_mdio,
+      uart_rx => uart_rx,
+      uart_tx => uart_tx,
       eth_rxd => eth_rxd_in,
       eth_rxer => '0',
       eth_rxdv => eth_rxdv_in,

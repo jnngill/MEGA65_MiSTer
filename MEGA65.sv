@@ -17,7 +17,7 @@ module emu
 
 assign ADC_BUS  = 'Z;
 assign USER_OUT = '1;
-assign {UART_RTS, UART_TXD, UART_DTR} = 0;
+assign {UART_RTS, UART_DTR} = 0;
 assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 
 assign VGA_SL = 0;
@@ -39,7 +39,7 @@ assign VIDEO_ARY = (!ar) ? 12'd3 : 12'd0;
 
 `include "build_id.v"
 localparam CONF_STR = {
-	"MEGA65;;",
+	"MEGA65;UART38400:19200:9600:4800:2400:1200:300;",
 	"-;",
 	"S0,IMGVHD,Mount SD card;",
 	"S1,D81,Drive 8 (D81);",
@@ -466,6 +466,9 @@ mega65_mister #(.attic_in_ddr3(ATTIC_DDR3), .attic_base_mb(ATTIC_BASE_MB), .atti
 	.ddram_din(m_ddr_din),
 	.ddram_be(m_ddr_be),
 	.ddram_we(m_ddr_we),
+
+	.uart_rx(UART_RXD),
+	.uart_tx(UART_TXD),
 
 	.eth_rxd_in(eth_rxd),
 	.eth_rxdv_in(eth_rxdv),

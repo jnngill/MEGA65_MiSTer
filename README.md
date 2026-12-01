@@ -3,7 +3,7 @@
 Port of the [MEGA65](https://mega65.org) core to the MiSTer FPGA (DE10-Nano).
 
 **Status: work in progress.** It boots the OpenROMs and the MEGA65 ROM
-(BASIC 65) from an SD card image, with keyboard, joysticks, mouse, attic RAM, the
+(BASIC 65) from an SD card image, with keyboard, joysticks, mouse, serial port, attic RAM, the
 MiSTer clock and D81 disks mounted from the MiSTer menu. Spanish version:
 [README_ES.md](README_ES.md).
 
@@ -75,6 +75,25 @@ Keypad: 7, 9, 1 and 3 are joystick 1 up, left, down and right, 0 is its fire
 and 5 is joystick 2 fire. **Num Lock** is also HELP and switches the cursor
 keys between cursor keys and joystick 2: if the cursor keys stop working,
 press Num Lock again.
+
+### Serial port
+
+The C65 UART (`$D600`-`$D609`) is connected to the MiSTer's UART. Pick a
+*UART mode* on the OSD's System page (for example *Modem* for telnet BBSes)
+and its *Baud* (300 to 38400). The MEGA65 ROM has no RS-232 driver (`OPEN
+2,2` gives DEVICE NOT PRESENT), so programs drive the registers directly:
+
+| Register | |
+|---|---|
+| `$D600` | data: write to send, read to take the received byte |
+| `$D601` | status: bit 0 byte received, 1 overrun, 3 framing error, 6 ready to send |
+| `$D602` | control: 192 = send and receive on, 8 data bits, no parity |
+| `$D603`/`$D604` | divisor, low/high byte |
+| `$D609` | 0 = the divisor counts 81 MHz ticks (baud = 81000000 / (divisor + 1)), 1 (the default) = 443.4 kHz ticks |
+
+For example 38400 baud is `POKE 54793,0` and divisor 2108 (`POKE 54787,60` and
+`POKE 54788,8`); 9600 is 8437 (`POKE 54787,245` and `POKE 54788,32`). BASIC is
+too slow to read every byte at 38400, so receive with a machine code loop.
 
 ### BASIC 65 disk commands
 
