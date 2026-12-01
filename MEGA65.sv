@@ -46,6 +46,7 @@ localparam CONF_STR = {
 	"-;",
 	"O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
 	"O[3],Swap Joysticks,No,Yes;",
+	"O[10:9],Mouse (1351),Port 1,Port 2,Off;",
 	"O[4],CRT scanlines,MEGA65 setting,Off;",
 	"-;",
 	"O[6],Keyboard,Positional,Symbolic;",
@@ -88,6 +89,7 @@ wire [127:0] status;
 wire [31:0] joy0, joy1;
 wire        ps2_kbd_clk, ps2_kbd_data;
 wire [10:0] ps2_key;
+wire [24:0] ps2_mouse;
 
 // Cursor up/left: the MEGA65 keyboard has them as separate lines (they are
 // SHIFT + cursor down/right in the C64 matrix). ps2_to_matrix only fakes
@@ -140,6 +142,7 @@ hps_io #(.CONF_STR(CONF_STR), .PS2DIV(2000), .VDNUM(2)) hps_io
 	.joystick_1(joy1),
 
 	.ps2_key(ps2_key),
+	.ps2_mouse(ps2_mouse),
 	.ps2_kbd_clk_out(ps2_kbd_clk),
 	.ps2_kbd_data_out(ps2_kbd_data),
 	.ps2_kbd_led_status(3'd0),
@@ -265,8 +268,33 @@ assign LED_DISK = {1'b0, |sd_led_cnt};
 // MEGA65
 
 // MiSTer joystick: [0] right, [1] left, [2] down, [3] up, [4] fire
-wire [31:0] joy_a = status[3] ? joy1 : joy0;
-wire [31:0] joy_b = status[3] ? joy0 : joy1;
+wire [31:0] joy_a0 = status[3] ? joy1 : joy0;
+wire [31:0] joy_b0 = status[3] ? joy0 : joy1;
+
+// USB mouse as a Commodore 1351 on the port chosen in the OSD: position on the
+// POT lines, left button = fire, right button = up. The other port's POT lines
+// read 255, as with nothing connected.
+wire        pot_drain, pot_tick, m_potx, m_poty, m_left, m_right;
+
+mega65_mouse1351 mouse1351
+(
+	.clk(cpuclock),
+	.ps2_mouse(ps2_mouse),
+	.pot_drain(pot_drain),
+	.pot_tick(pot_tick),
+	.pot_x(m_potx),
+	.pot_y(m_poty),
+	.btn_left(m_left),
+	.btn_right(m_right)
+);
+
+wire mouse_a = status[10:9] == 2'd0;
+wire mouse_b = status[10:9] == 2'd1;
+wire [4:0] mbtn = {m_left, m_right, 3'b000};
+wire [4:0] joy_a = joy_a0[4:0] | (mouse_a ? mbtn : 5'd0);
+wire [4:0] joy_b = joy_b0[4:0] | (mouse_b ? mbtn : 5'd0);
+wire [1:0] pots_a = mouse_a ? {m_poty, m_potx} : 2'b00;
+wire [1:0] pots_b = mouse_b ? {m_poty, m_potx} : 2'b00;
 
 wire  [7:0] m_red, m_green, m_blue;
 wire        m_hsync, m_vsync, m_de, pal50;
@@ -390,8 +418,12 @@ mega65_mister #(.attic_in_ddr3(ATTIC_DDR3), .attic_base_mb(ATTIC_BASE_MB), .atti
 	.ps2_clk(m65_ps2_clk),
 	.ps2_data(m65_ps2_data),
 
-	.joy_a(joy_a[4:0]),
-	.joy_b(joy_b[4:0]),
+	.joy_a(joy_a),
+	.joy_b(joy_b),
+	.pot_drain(pot_drain),
+	.pot_tick(pot_tick),
+	.pots_a(pots_a),
+	.pots_b(pots_b),
 
 	.red(m_red),
 	.green(m_green),

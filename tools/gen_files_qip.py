@@ -92,6 +92,7 @@ PORT_SV = [
     'rtl/netbridge/hdl/netbridge_ddram_arb.sv',
     'rtl/mega65_vphy.sv',
     'rtl/mega65_keymap.sv',
+    'rtl/mega65_mouse1351.sv',
 ]
 UNISIM = ['rtl/port/unisim/unisim_vcomponents.vhd']
 

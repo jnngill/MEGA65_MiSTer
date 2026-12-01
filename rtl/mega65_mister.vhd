@@ -52,6 +52,11 @@ entity mega65_mister is
     -- Joysticks, active high: fire, up, down, left, right
     joy_a       : in  std_logic_vector(4 downto 0);
     joy_b       : in  std_logic_vector(4 downto 0);
+    -- Paddle/mouse POT lines (0 = capacitor still charging) and the drain strobe
+    pot_drain   : out std_logic;
+    pot_tick    : out std_logic;   -- 1 MHz tick at which the POT lines are sampled
+    pots_a      : in  std_logic_vector(1 downto 0);   -- y, x
+    pots_b      : in  std_logic_vector(1 downto 0);
 
     -- Video (clock27 domain, one pixel per clock27 cycle)
     red         : out unsigned(7 downto 0);
@@ -130,6 +135,7 @@ architecture rtl of mega65_mister is
   signal sector_buffer_mapped : std_logic;
 
   signal joy3, joy4 : std_logic_vector(4 downto 0);
+  signal pot_drain_i : std_logic;
   signal machine_led : std_logic_vector(15 downto 0);
   signal fm_left, fm_right : signed(15 downto 0);
   signal cart_access_count : unsigned(7 downto 0);
@@ -195,6 +201,8 @@ architecture rtl of mega65_mister is
   signal rtc_bcd   : unsigned(55 downto 0);
 
 begin
+
+  pot_drain <= pot_drain_i;
 
   -- MiSTer sends the RTC once Linux knows the time; until then it is zero
   rtc_valid <= '1' when rtc(31 downto 24) /= x"00" else '0';
@@ -520,10 +528,12 @@ begin
       fb_left  => not joy_b(1),
       fb_right => not joy_b(0),
 
-      fa_potx => '0',
-      fa_poty => '0',
-      fb_potx => '0',
-      fb_poty => '0',
+      fa_potx => pots_a(0),
+      fa_poty => pots_a(1),
+      fb_potx => pots_b(0),
+      fb_poty => pots_b(1),
+      pot_drain => pot_drain_i,
+      phi_1mhz_ntsc_tick => pot_tick,
 
       f_index => '1',
       f_track0 => '1',

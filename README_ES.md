@@ -3,7 +3,7 @@
 Port del core del [MEGA65](https://mega65.org) a la MiSTer (DE10-Nano).
 
 **Estado: en desarrollo.** Arranca la OpenROM y la ROM del MEGA65 (BASIC 65)
-desde una imagen de tarjeta SD, con teclado, joysticks, RAM attic, el reloj de
+desde una imagen de tarjeta SD, con teclado, joysticks, ratón, RAM attic, el reloj de
 la MiSTer y discos D81 montados desde el menú de la MiSTer. Los detalles
 técnicos del port están en el [README en inglés](README.md).
 
@@ -34,6 +34,7 @@ hay que descomprimirlas antes.
 | Mount SD card | La imagen de la tarjeta SD (la tarjeta interna del MEGA65) |
 | Drive 8 (D81) | Un D81 en la disquetera (unidad 8). Mientras está montado sustituye a la imagen que el MEGA65 tuviera en la unidad 0, como un disco metido en la disquetera de verdad; al desmontarlo la unidad queda vacía. Los ficheros de solo lectura son discos protegidos contra escritura. Necesita que también esté montada la imagen SD. |
 | Aspect ratio, Swap Joysticks | Proporción de pantalla e intercambio de joysticks. El botón de disparo se puede reasignar en *Define joystick buttons* del MiSTer (por defecto: A) |
+| Mouse (1351) | El ratón USB como un ratón Commodore 1351 en el puerto de control 1 (por defecto) o 2, u *Off*. El botón izquierdo es el disparo y el derecho es arriba del joystick, como en un 1351; en BASIC 65, `MOUSE ON` muestra un puntero que lo sigue |
 | CRT scanlines | *MEGA65 setting* deja la emulación CRT del VIC-IV ($D054.5) como la pone el MEGA65 (activada, salvo que se cambie); *Off* quita las scanlines diga lo que diga $D054.5. El MEGA65 solo aplica lo que se guarda en la utilidad de configuración si la SD tiene partición de sistema del MEGA65, y las imágenes hechas con `m65sd.py` no la tienen, así que esta es la forma de quitarlas siempre |
 | Keyboard, PC layout | *Positional* (por defecto) pone cada tecla del PC en la tecla del MEGA65 que está en el mismo sitio. *Symbolic* escribe lo que pone en la tecla del PC, según el *PC layout* elegido (US, UK, German o Spanish): ver [Teclado](#teclado) |
 | Reset | Como el botón de reset |
