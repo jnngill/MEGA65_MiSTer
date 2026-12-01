@@ -305,7 +305,51 @@ localparam ATTIC_SIZE_LOG2 = `MEGA65_ATTIC_SIZE_LOG2;
 localparam ATTIC_SIZE_LOG2 = 26;
 `endif
 
-assign DDRAM_CLK = DDR3_FAST ? clock162 : pixelclock;
+wire ddr_clk = DDR3_FAST ? clock162 : pixelclock;
+assign DDRAM_CLK = ddr_clk;
+
+///////////////////////////////////////////////////////////////////////////
+// Networking: the MEGA65's Ethernet controller through a virtual PHY and
+// MiSTer NetBridge (rtl/netbridge), sharing the DDR3 port with the attic RAM.
+
+wire  [7:0] m_ddr_burstcnt;
+wire [28:0] m_ddr_addr;
+wire        m_ddr_rd, m_ddr_we, m_ddr_busy, m_ddr_dout_ready;
+wire [63:0] m_ddr_din;
+wire  [7:0] m_ddr_be;
+
+wire [28:0] nb_ddr_addr;
+wire        nb_ddr_rd, nb_ddr_we, nb_ddr_busy, nb_ddr_dout_ready;
+wire [63:0] nb_ddr_din;
+wire  [7:0] nb_ddr_be;
+
+wire  [1:0] eth_rxd, eth_txd;
+wire        eth_rxdv, eth_txen;
+
+reg [1:0] eth_rst_e = '1, eth_rst_d = '1;
+always @(posedge cpuclock)   eth_rst_e <= {eth_rst_e[0], ~reset_n};
+always @(posedge ddr_clk)    eth_rst_d <= {eth_rst_d[0], ~reset_n};
+
+mega65_vphy vphy
+(
+	.eclk(cpuclock), .ereset(eth_rst_e[1]),
+	.rmii_rxd(eth_rxd), .rmii_rxdv(eth_rxdv), .rmii_txd(eth_txd), .rmii_txen(eth_txen),
+	.dclk(ddr_clk), .dreset(eth_rst_d[1]),
+	.ddr_addr(nb_ddr_addr), .ddr_rd(nb_ddr_rd), .ddr_we(nb_ddr_we), .ddr_din(nb_ddr_din), .ddr_be(nb_ddr_be),
+	.ddr_busy(nb_ddr_busy), .ddr_dout(DDRAM_DOUT), .ddr_dout_ready(nb_ddr_dout_ready),
+	.helper()
+);
+
+netbridge_ddram_arb ddr_arb
+(
+	.clk(ddr_clk), .reset(eth_rst_d[1]),
+	.a_addr(m_ddr_addr), .a_burstcnt(m_ddr_burstcnt), .a_rd(m_ddr_rd), .a_we(m_ddr_we),
+	.a_din(m_ddr_din), .a_be(m_ddr_be), .a_busy(m_ddr_busy), .a_dout_ready(m_ddr_dout_ready),
+	.b_addr(nb_ddr_addr), .b_rd(nb_ddr_rd), .b_we(nb_ddr_we), .b_din(nb_ddr_din), .b_be(nb_ddr_be),
+	.b_busy(nb_ddr_busy), .b_dout_ready(nb_ddr_dout_ready),
+	.ddr_addr(DDRAM_ADDR), .ddr_burstcnt(DDRAM_BURSTCNT), .ddr_rd(DDRAM_RD), .ddr_we(DDRAM_WE),
+	.ddr_din(DDRAM_DIN), .ddr_be(DDRAM_BE), .ddr_busy(DDRAM_BUSY), .ddr_dout_ready(DDRAM_DOUT_READY)
+);
 
 mega65_mister #(.attic_in_ddr3(ATTIC_DDR3), .attic_base_mb(ATTIC_BASE_MB), .attic_size_log2(ATTIC_SIZE_LOG2),
                .sdram_read_wait(SDRAM_READ_WAIT), .sdram_fast(SDRAM_FAST), .ddr3_fast(DDR3_FAST)) mega65
@@ -361,15 +405,20 @@ mega65_mister #(.attic_in_ddr3(ATTIC_DDR3), .attic_base_mb(ATTIC_BASE_MB), .atti
 	.sdram_dqml(SDRAM_DQML),
 	.sdram_dqmh(SDRAM_DQMH),
 
-	.ddram_busy(DDRAM_BUSY),
-	.ddram_burstcnt(DDRAM_BURSTCNT),
-	.ddram_addr(DDRAM_ADDR),
+	.ddram_busy(m_ddr_busy),
+	.ddram_burstcnt(m_ddr_burstcnt),
+	.ddram_addr(m_ddr_addr),
 	.ddram_dout(DDRAM_DOUT),
-	.ddram_dout_ready(DDRAM_DOUT_READY),
-	.ddram_rd(DDRAM_RD),
-	.ddram_din(DDRAM_DIN),
-	.ddram_be(DDRAM_BE),
-	.ddram_we(DDRAM_WE),
+	.ddram_dout_ready(m_ddr_dout_ready),
+	.ddram_rd(m_ddr_rd),
+	.ddram_din(m_ddr_din),
+	.ddram_be(m_ddr_be),
+	.ddram_we(m_ddr_we),
+
+	.eth_rxd_in(eth_rxd),
+	.eth_rxdv_in(eth_rxdv),
+	.eth_txd_out(eth_txd),
+	.eth_txen_out(eth_txen),
 
 	.rtc(rtc[55:0])
 );

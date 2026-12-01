@@ -1,7 +1,10 @@
 [submodule "rtl/mega65-core"]
 	path = rtl/mega65-core
-	url = https://github.com/shaeon/mega65-core
-	branch = mister
+	url = https://github.com/jnngill/mega65-core.git
+	branch = mister-net
 [submodule "rtl/verilog-mos-sid"]
 	path = rtl/verilog-mos-sid
 	url = https://github.com/rampa069/verilog-mos-sid
+[submodule "rtl/netbridge"]
+	path = rtl/netbridge
+	url = https://github.com/jnngill/MiSTer_NetBridge.git

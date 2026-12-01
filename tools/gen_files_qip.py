@@ -87,6 +87,10 @@ PORT_SV = [
     'rtl/port/sid/sid_quad.v',
     # SD card emulation with bit resync for the MEGA65 SD controller
     'rtl/sd_card_m65.sv',
+    # Networking: MiSTer NetBridge (submodule) and the virtual Ethernet PHY
+    'rtl/netbridge/hdl/netbridge.sv',
+    'rtl/netbridge/hdl/netbridge_ddram_arb.sv',
+    'rtl/mega65_vphy.sv',
 ]
 UNISIM = ['rtl/port/unisim/unisim_vcomponents.vhd']
 

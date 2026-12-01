@@ -105,7 +105,14 @@ entity mega65_mister is
     ddram_rd         : out std_logic;
     ddram_din        : out std_logic_vector(63 downto 0);
     ddram_be         : out std_logic_vector(7 downto 0);
-    ddram_we         : out std_logic
+    ddram_we         : out std_logic;
+
+    -- Ethernet controller's RMII side, to the virtual PHY (mega65_vphy.sv).
+    -- It runs on cpuclock, with clock162 as its 4x clock.
+    eth_rxd_in       : in  unsigned(1 downto 0);
+    eth_rxdv_in      : in  std_logic;
+    eth_txd_out      : out unsigned(1 downto 0);
+    eth_txen_out     : out std_logic
     );
 end mega65_mister;
 
@@ -399,7 +406,11 @@ begin
   machine0: entity work.machine
     generic map (cpu_frequency => 40500000,
                  target => TARGET,
-                 num_eth_rx_buffers => 4,
+                 -- Ethernet through the virtual PHY (mega65_vphy.sv); two RX
+                 -- buffers (the fewest the controller works with) to save
+                 -- memory blocks
+                 num_eth_rx_buffers => 2,
+                 with_ethernet => true,
                  hyper_installed => true,
                  -- The CPU reading attic RAM straight from the controller's
                  -- cache line gave corrupted data (Benitoss found the same
@@ -420,9 +431,11 @@ begin
       cpuclock   => cpuclock,
       uartclock  => cpuclock,
       clock162   => clock162,
-      clock200   => clock162,       -- only used by ethernet (absent)
+      -- The Ethernet controller's clocks: no PHY is wired, so any clock
+      -- works as its "50 MHz" one, but clock200 must be exactly 4x it.
+      clock200   => clock162,       -- 4 x cpuclock, same PLL
       clock27    => clock27,
-      clock50mhz => clock50,
+      clock50mhz => cpuclock,
 
       sdram_t_or_hyperram_f => open,  -- we always use the SDRAM
       sdram_slow_clock => sdram_slow_clock,
@@ -519,9 +532,11 @@ begin
       f_diskchanged => '1',
 
       eth_mdio => eth_mdio,
-      eth_rxd => "00",
+      eth_rxd => eth_rxd_in,
       eth_rxer => '0',
-      eth_rxdv => '0',
+      eth_rxdv => eth_rxdv_in,
+      eth_txd => eth_txd_out,
+      eth_txen => eth_txen_out,
       eth_interrupt => '0',
 
       -- SD card on bus 0, the internal card (hyppo tries bus 1, the external
