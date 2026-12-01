@@ -35,6 +35,7 @@ hay que descomprimirlas antes.
 | Drive 8 (D81) | Un D81 en la disquetera (unidad 8). Mientras está montado sustituye a la imagen que el MEGA65 tuviera en la unidad 0, como un disco metido en la disquetera de verdad; al desmontarlo la unidad queda vacía. Los ficheros de solo lectura son discos protegidos contra escritura. Necesita que también esté montada la imagen SD. |
 | Aspect ratio, Swap Joysticks | Proporción de pantalla e intercambio de joysticks. El botón de disparo se puede reasignar en *Define joystick buttons* del MiSTer (por defecto: A) |
 | CRT scanlines | *MEGA65 setting* deja la emulación CRT del VIC-IV ($D054.5) como la pone el MEGA65 (activada, salvo que se cambie); *Off* quita las scanlines diga lo que diga $D054.5. El MEGA65 solo aplica lo que se guarda en la utilidad de configuración si la SD tiene partición de sistema del MEGA65, y las imágenes hechas con `m65sd.py` no la tienen, así que esta es la forma de quitarlas siempre |
+| Keyboard, PC layout | *Positional* (por defecto) pone cada tecla del PC en la tecla del MEGA65 que está en el mismo sitio. *Symbolic* escribe lo que pone en la tecla del PC, según el *PC layout* elegido (US, UK, German o Spanish): ver [Teclado](#teclado) |
 | Reset | Como el botón de reset |
 | Reset to utility menu | Reset con ALT pulsada 3 s, que en la máquina real es ALT al encenderla: el menú de utilidades (configuración, formateo de la SD, etc.). También vale mantener ALT (o las dos SHIFT) en un reset normal. En el MEGA65 el hipervisor desactiva el menú de utilidades en cuanto arranca el BASIC hasta el siguiente apagado; aquí sigue disponible, porque en MiSTer un reset es lo más parecido a apagar y encender. El menú ofrece *Configure MEGA65* y *Keyboard test* (guardados en la RAM de color, como en el MEGA65; el formateador de la SD no se incluye, para eso está `tools/m65sd.py`). La ROM, el BASIC 65 (texto de 80x50) y muchos programas pisan esa zona, así que el hipervisor guarda una copia en la RAM attic ($8FF0800, en el primer arranque tras cargar el core) y la repone al entrar en el menú de utilidades |
 
@@ -54,9 +55,21 @@ hay que descomprimirlas antes.
 | F9 - F14 | F9, F11, F10 (F12 abre el OSD) |
 | ESC | Av Pág (Impr Pant la usa MiSTer para las capturas) |
 
-Las teclas van por posición, no por lo que pone en ellas. Con un teclado
-español, además: º → ←, ' → +, ¡ → −, ` → @, + → *, Ñ → :, ´ → ;, Ç → =,
-- → /. F2, F4, F6 y F8 son Mayús + F1, F3, F5 y F7, como en el MEGA65.
+Con *Keyboard: Positional* las teclas van por posición, no por lo que pone en
+ellas. Con un teclado español, además: º → ←, ' → +, ¡ → −, ` → @, + → *,
+Ñ → :, ´ → ;, Ç → =, - → /. F2, F4, F6 y F8 son Mayús + F1, F3, F5 y F7, como
+en el MEGA65.
+
+Con *Keyboard: Symbolic* las teclas de símbolos escriben lo que pone en ellas
+según el *PC layout* del OSD (US, UK, German o Spanish): con *Spanish*,
+AltGr+2 da @, Mayús+7 da /, Mayús+0 da = y ' da '. El core suelta o pulsa
+Mayús alrededor de esas teclas según lo necesite el MEGA65, y retiene la
+siguiente tecla 20 ms para que el MEGA65 vea antes el cambio de Mayús. Con
+*German* y *Spanish*, AltGr elige los símbolos que tiene en las teclas (@, #,
+[, ], \) y no hace de ALT. Los símbolos que el MEGA65 no tiene (ñ, ç, ¡, ¿,
+{, }, |, ~) no escriben nada. Letras, números, teclas de función y las de la
+tabla de arriba funcionan igual que en *Positional*. Para juegos que leen la
+matriz del teclado directamente es mejor *Positional*.
 
 Teclado numérico: 7, 9, 1 y 3 son arriba, izquierda, abajo y derecha del
 joystick 1, 0 es su disparo y 5 el disparo del joystick 2. **Bloq Num** es

@@ -48,6 +48,9 @@ localparam CONF_STR = {
 	"O[3],Swap Joysticks,No,Yes;",
 	"O[4],CRT scanlines,MEGA65 setting,Off;",
 	"-;",
+	"O[6],Keyboard,Positional,Symbolic;",
+	"H0O[8:7],PC layout,US,UK,German,Spanish;",
+	"-;",
 	"T[0],Reset;",
 	"T[5],Reset to utility menu;",
 	"R[0],Reset and close OSD;",
@@ -131,7 +134,7 @@ hps_io #(.CONF_STR(CONF_STR), .PS2DIV(2000), .VDNUM(2)) hps_io
 	.forced_scandoubler(forced_scandoubler),
 	.buttons(buttons),
 	.status(status),
-	.status_menumask(16'd0),
+	.status_menumask({15'd0, ~status[6]}),   // H0: PC layout only for Symbolic
 
 	.joystick_0(joy0),
 	.joystick_1(joy1),
@@ -155,6 +158,23 @@ hps_io #(.CONF_STR(CONF_STR), .PS2DIV(2000), .VDNUM(2)) hps_io
 	.sd_buff_dout(sd_buff_dout),
 	.sd_buff_din(sd_buff_din),
 	.sd_buff_wr(sd_buff_wr)
+);
+
+///////////////////////////////////////////////////////////////////////////
+// Keyboard: positional (hps_io's PS/2 stream as it is) or symbolic (each PC
+// symbol on the MEGA65 key that types it, for the PC layout in the OSD).
+
+wire m65_ps2_clk, m65_ps2_data;
+mega65_keymap #(.PS2DIV(2000)) keymap
+(
+	.clk(cpuclock),
+	.symbolic(status[6]),
+	.layout(status[8:7]),
+	.ps2_key(ps2_key),
+	.hps_ps2_clk(ps2_kbd_clk),
+	.hps_ps2_data(ps2_kbd_data),
+	.ps2_clk(m65_ps2_clk),
+	.ps2_data(m65_ps2_data)
 );
 
 ///////////////////////////////////////////////////////////////////////////
@@ -367,8 +387,8 @@ mega65_mister #(.attic_in_ddr3(ATTIC_DDR3), .attic_base_mb(ATTIC_BASE_MB), .atti
 	.key_left(key_left),
 	.no_scanlines(status[4]),
 	.key_alt(key_alt),
-	.ps2_clk(ps2_kbd_clk),
-	.ps2_data(ps2_kbd_data),
+	.ps2_clk(m65_ps2_clk),
+	.ps2_data(m65_ps2_data),
 
 	.joy_a(joy_a[4:0]),
 	.joy_b(joy_b[4:0]),

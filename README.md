@@ -35,6 +35,7 @@ on the [MEGA65 Filehost](https://files.mega65.org). Release archives are
 | Drive 8 (D81) | A D81 in the floppy drive (unit 8). While it is mounted it replaces whatever image the MEGA65 had in drive 0, like a disk in the real drive; unmounting it leaves the drive empty. Read-only files are write-protected disks. It needs the SD card image to be mounted too. |
 | Aspect ratio, Swap Joysticks | The joystick fire button can be remapped in the MiSTer's *Define joystick buttons* (default: A) |
 | CRT scanlines | *MEGA65 setting* leaves the VIC-IV CRT emulation ($D054.5) as the MEGA65 sets it (on, unless changed); *Off* removes the scanlines whatever $D054.5 says. The MEGA65 only applies the setting saved in the Configuration Utility when the SD card has a MEGA65 system partition, which the images made with `m65sd.py` do not have, so this is the way to turn them off for good |
+| Keyboard, PC layout | *Positional* (the default) puts each PC key on the MEGA65 key in the same place. *Symbolic* types what is printed on the PC key, for the *PC layout* chosen (US, UK, German or Spanish): see [Keyboard](#keyboard) |
 | Reset | Same as the reset button |
 | Reset to utility menu | Resets with ALT held for 3 s, which on the real machine is ALT + power on: the utility menu (configuration, SD card formatter, etc.). Holding ALT (or both SHIFTs) during a normal reset also works. On the MEGA65 the hypervisor disables the utility menu once BASIC has started until the next power cycle; here it stays available, as a reset is the closest MiSTer has to a power cycle. The menu offers *Configure MEGA65* and *Keyboard test* (kept in the colour RAM as on the MEGA65; the SD card formatter is left out, use `tools/m65sd.py`). The ROM, BASIC 65 (80x50 text) and many programs overwrite that area, so the hypervisor keeps a copy in attic RAM ($8FF0800, taken on the first boot after the core is loaded) and puts it back when the utility menu is entered |
 
@@ -54,9 +55,20 @@ on the [MEGA65 Filehost](https://files.mega65.org). Release archives are
 | F9 - F14 | F9, F11, F10 (F12 opens the OSD) |
 | ESC | Page Down (MiSTer takes Print Screen for screenshots) |
 
-Keys go by position, not by what is printed on them (the C64/MEGA65
-symbols sit where they are on a US keyboard). F2, F4, F6 and F8 are SHIFT +
-F1, F3, F5 and F7, as on the MEGA65.
+With *Keyboard: Positional* keys go by position, not by what is printed on
+them (the C64/MEGA65 symbols sit where they are on a US keyboard). F2, F4, F6
+and F8 are SHIFT + F1, F3, F5 and F7, as on the MEGA65.
+
+With *Keyboard: Symbolic* the symbol keys type what is printed on them for the
+*PC layout* in the OSD (US, UK, German or Spanish): on a US keyboard SHIFT+2
+gives @ and SHIFT+' gives ", and ^, _ and backslash give ↑, ← and £. The core
+releases or presses SHIFT around those keys as the MEGA65 needs, holding the
+next key 20 ms so the MEGA65 sees SHIFT change first. On the German and
+Spanish layouts AltGr picks the symbols it shows on the keycaps (@, [, ], \)
+and does not act as ALT. Symbols the MEGA65 does not have (umlauts, ñ, ç,
+{, }, |, ~) type nothing. Letters, digits, function keys and the keys in the
+table above work as in Positional. Games that read the keyboard matrix
+directly are best played with *Positional*.
 
 Keypad: 7, 9, 1 and 3 are joystick 1 up, left, down and right, 0 is its fire
 and 5 is joystick 2 fire. **Num Lock** is also HELP and switches the cursor
