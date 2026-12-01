@@ -56,9 +56,9 @@ localparam CONF_STR = {
 	"T[5],Reset to utility menu;",
 	"R[0],Reset and close OSD;",
 	"-;",
-	"J1,Fire;",
-	"jn,A;",
-	"jp,B;",
+	"J1,Fire,Fire 2,Fire 3;",
+	"jn,A,B,X;",
+	"jp,B,A,Y;",
 	"V,v",`BUILD_DATE
 };
 
@@ -267,13 +267,15 @@ assign LED_DISK = {1'b0, |sd_led_cnt};
 ///////////////////////////////////////////////////////////////////////////
 // MEGA65
 
-// MiSTer joystick: [0] right, [1] left, [2] down, [3] up, [4] fire
+// MiSTer joystick: [0] right, [1] left, [2] down, [3] up, [4] fire,
+// [5] fire 2, [6] fire 3
 wire [31:0] joy_a0 = status[3] ? joy1 : joy0;
 wire [31:0] joy_b0 = status[3] ? joy0 : joy1;
 
 // USB mouse as a Commodore 1351 on the port chosen in the OSD: position on the
-// POT lines, left button = fire, right button = up. The other port's POT lines
-// read 255, as with nothing connected.
+// POT lines, left button = fire, right button = up. On a port without the mouse,
+// fire 2 and fire 3 pull POT X and POT Y up, as on two- and three-button C64
+// joysticks: a pressed button reads low, a released one 255.
 wire        pot_drain, pot_tick, m_potx, m_poty, m_left, m_right;
 
 mega65_mouse1351 mouse1351
@@ -293,8 +295,8 @@ wire mouse_b = status[10:9] == 2'd1;
 wire [4:0] mbtn = {m_left, m_right, 3'b000};
 wire [4:0] joy_a = joy_a0[4:0] | (mouse_a ? mbtn : 5'd0);
 wire [4:0] joy_b = joy_b0[4:0] | (mouse_b ? mbtn : 5'd0);
-wire [1:0] pots_a = mouse_a ? {m_poty, m_potx} : 2'b00;
-wire [1:0] pots_b = mouse_b ? {m_poty, m_potx} : 2'b00;
+wire [1:0] pots_a = mouse_a ? {m_poty, m_potx} : joy_a0[6:5];
+wire [1:0] pots_b = mouse_b ? {m_poty, m_potx} : joy_b0[6:5];
 
 wire  [7:0] m_red, m_green, m_blue;
 wire        m_hsync, m_vsync, m_de, pal50;
