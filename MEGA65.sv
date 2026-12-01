@@ -52,6 +52,9 @@ localparam CONF_STR = {
 	"T[5],Reset to utility menu;",
 	"R[0],Reset and close OSD;",
 	"-;",
+	"J1,Fire;",
+	"jn,A;",
+	"jp,B;",
 	"V,v",`BUILD_DATE
 };
 
