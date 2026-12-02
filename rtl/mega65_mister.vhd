@@ -45,6 +45,7 @@ entity mega65_mister is
     key_up      : in  std_logic;   -- cursor up held (active high)
     key_left    : in  std_logic;   -- cursor left held (active high)
     no_scanlines : in std_logic;   -- OSD: CRT scan-line emulation off
+    video_ntsc  : in  std_logic;   -- OSD: video standard (0 = PAL, 1 = NTSC)
     key_alt     : in  std_logic;   -- ALT held (OSD: reset to utility menu)
     ps2_clk     : in  std_logic;
     ps2_data    : in  std_logic;
@@ -516,6 +517,7 @@ begin
       rtc_bcd => rtc_bcd,
       model_id_override => x"06",
       palemu_disable => no_scanlines,
+      video_ntsc => video_ntsc,
       led => machine_led,
       keyleft => key_left,
       keyup => key_up,

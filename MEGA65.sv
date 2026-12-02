@@ -48,6 +48,7 @@ localparam CONF_STR = {
 	"O[3],Swap Joysticks,No,Yes;",
 	"O[10:9],Mouse (1351),Port 1,Port 2,Off;",
 	"O[4],CRT scanlines,MEGA65 setting,Off;",
+	"O[11],Video standard,PAL 50Hz,NTSC 60Hz;",
 	"-;",
 	"O[6],Keyboard,Positional,Symbolic;",
 	"H0O[8:7],PC layout,US,UK,German,Spanish;",
@@ -183,7 +184,13 @@ mega65_keymap #(.PS2DIV(2000)) keymap
 ///////////////////////////////////////////////////////////////////////////
 // Reset
 
-wire reset_req = RESET | status[0] | status[5] | buttons[1] | ~pll_locked;
+// Changing the video standard resets the machine: the hypervisor sets it
+// on reset (from status[11], see video_ntsc).
+reg  vstd_d = 0;
+always @(posedge cpuclock) vstd_d <= status[11];
+wire vstd_change = vstd_d ^ status[11];
+
+wire reset_req = RESET | status[0] | status[5] | buttons[1] | vstd_change | ~pll_locked;
 
 // "Reset to utility menu": the MEGA65 enters the utility menu when ALT is
 // held while hyppo boots (power on on the real machine). Hold ALT for 3 s
@@ -416,6 +423,7 @@ mega65_mister #(.attic_in_ddr3(ATTIC_DDR3), .attic_base_mb(ATTIC_BASE_MB), .atti
 	.key_up(key_up),
 	.key_left(key_left),
 	.no_scanlines(status[4]),
+	.video_ntsc(status[11]),
 	.key_alt(key_alt),
 	.ps2_clk(m65_ps2_clk),
 	.ps2_data(m65_ps2_data),
