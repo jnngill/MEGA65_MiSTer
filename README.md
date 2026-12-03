@@ -36,8 +36,7 @@ on the [MEGA65 Filehost](https://files.mega65.org). Release archives are
 | Aspect ratio, Swap Joysticks | The joystick fire button can be remapped in the MiSTer's *Define joystick buttons* (default: A) |
 | Joystick buttons | *Fire* (default A) is the joystick fire button. *Fire 2* and *Fire 3* (defaults B and X) are the second and third buttons of two- and three-button C64 joysticks, read on POT X and POT Y (a pressed button reads low); they work on a control port without the mouse |
 | Mouse (1351) | The USB mouse as a Commodore 1351 mouse in control port 1 (the default) or 2, or *Off*. Left button is fire and right button is joystick up, as on a 1351; in BASIC 65, `MOUSE ON` shows a pointer that follows it |
-| CRT scanlines | *MEGA65 setting* leaves the VIC-IV CRT emulation ($D054.5) as the MEGA65 sets it (on, unless changed); *Off* removes the scanlines whatever $D054.5 says. The MEGA65 only applies the setting saved in the Configuration Utility when the SD card has a MEGA65 system partition, which the images made with `m65sd.py` do not have, so this is the way to turn them off for good |
-| Video standard | *PAL 50Hz* (720x576, the MEGA65 default) or *NTSC 60Hz* (720x480). Changing it resets the machine. The hypervisor sets this mode on every reset; on the MEGA65 it comes from the Configuration Utility, which is only applied when the SD card has a MEGA65 system partition (images made with `m65sd.py` do not), so the OSD option takes its place. Programs can still switch modes through $D06F. Some software only works in PAL, e.g. the Intro Disk #4 menu |
+| CRT scanlines | *MEGA65* leaves the VIC-IV CRT emulation ($D054.5) as the MEGA65 sets it (on, unless changed); *Off* removes the scanlines whatever $D054.5 says. This is the way to turn them off whatever the MEGA65 configuration says |
 | Keyboard, PC layout | *Positional* (the default) puts each PC key on the MEGA65 key in the same place. *Symbolic* types what is printed on the PC key, for the *PC layout* chosen (US, UK, German or Spanish): see [Keyboard](#keyboard) |
 | Reset | Same as the reset button |
 | Reset to utility menu | Resets with ALT held for 3 s, which on the real machine is ALT + power on: the utility menu (configuration, SD card formatter, etc.). Holding ALT (or both SHIFTs) during a normal reset also works. On the MEGA65 the hypervisor disables the utility menu once BASIC has started until the next power cycle; here it stays available, as a reset is the closest MiSTer has to a power cycle. The menu offers *Configure MEGA65* and *Keyboard test* (kept in the colour RAM as on the MEGA65; the SD card formatter is left out, use `tools/m65sd.py`). The ROM, BASIC 65 (80x50 text) and many programs overwrite that area, so the hypervisor keeps a copy in attic RAM ($8FF0800, taken on the first boot after the core is loaded) and puts it back when the utility menu is entered |
@@ -77,6 +76,24 @@ Keypad: 7, 9, 1 and 3 are joystick 1 up, left, down and right, 0 is its fire
 and 5 is joystick 2 fire. **Num Lock** is also HELP and switches the cursor
 keys between cursor keys and joystick 2: if the cursor keys stop working,
 press Num Lock again.
+
+### Networking
+
+With `MEGA65_NET` (see below), the MEGA65's Ethernet controller ($D6E0-$D6EF) works through
+[MiSTer NetBridge](https://github.com/shaeon/MiSTer_NetBridge) (by James
+Gill): a helper on the MiSTer's Linux side passes the frames between a small
+area of DDR3 and the DE10-Nano's network port, so the MEGA65 is a machine of
+its own on your network. Install the helper and turn it on as its README
+explains (Scripts menu: *netbridge*); with no helper running the core works
+as usual without network. The MAC address is the one MEGA65 software sets.
+
+The virtual PHY keeps two transmit frames and one received frame of 1536
+bytes in logic (the FPGA's memory blocks are all in use). Networking is **off** in the
+release builds: NetBridge is not part of the official MiSTer framework, so it
+stays out until something like it is. To build the core with it (about 3,500
+ALMs more), add `set_global_assignment -name VERILOG_MACRO "MEGA65_NET=1"` to
+`MEGA65.qsf`. GitHub Actions also builds this version on every push
+(`MEGA65_NET_YYYYMMDD.rbf`, in the *Actions* tab, not in the releases).
 
 ### Serial port
 
@@ -129,7 +146,20 @@ python3 tools/m65sd.py rm  MEGA65.vhd DEMO.D81                    # delete
 python3 tools/m65sd.py get MEGA65.vhd MEGA65.D81                  # copy a file out
 python3 tools/m65sd.py footer card.img                            # make an image attachable in Windows
 python3 tools/m65sd.py copy big.vhd MEGA65.vhd --size 2048        # same files in a new 2 GB image
+python3 tools/m65sd.py syspart old.vhd                            # add the system partition to an older image
 ```
+
+New images have a minimal MEGA65 system partition (type $41 with the
+`MEGA65SYS00` header only) between the configuration sector (sector 1) and
+the FAT32 partition, as a card set up by the MEGA65 has: the original
+hypervisor only applies the Configuration Utility settings (PAL/NTSC, CRT
+emulation, audio...) when it finds one. `syspart` adds it to images made by
+earlier versions (`anadir_particion_sistema.bat` on Windows), and `copy` keeps
+the settings of the old image. The hypervisor of this core also applies them
+without a system partition, and boots in PAL when there are none (the
+original boots in NTSC until the configuration is read). It also no longer
+switches to NTSC when the utility menu is entered (it did so the menu would
+show on any monitor; the MiSTer scaler takes both).
 
 To shrink an image (say an 8 GB card dump to 2 GB), `copy` makes a new one of
 the given size with all the files of the old one; cutting the file does not
@@ -217,8 +247,9 @@ tools/build_roms.sh                # only after updating the submodule
 Then compile `MEGA65.qpf` with Quartus 17.0 (Lite) as any MiSTer core.
 Synthesis needs about 6-7 GB of RAM and a full build takes about 45 minutes.
 Ready-made cores are in `releases/`. GitHub Actions (`.github/workflows/build.yml`)
-compiles the core on every push and leaves the RBF in the *Actions* tab; a
-`v*` tag also creates a Release with it.
+compiles the core on every push, with and without networking, and leaves the
+RBFs in the *Actions* tab; a `v*` tag also creates a Release with the one
+without networking.
 
 ## Chameleon96
 

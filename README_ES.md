@@ -36,8 +36,7 @@ hay que descomprimirlas antes.
 | Aspect ratio, Swap Joysticks | Proporción de pantalla e intercambio de joysticks. El botón de disparo se puede reasignar en *Define joystick buttons* del MiSTer (por defecto: A) |
 | Botones del joystick | *Fire* (por defecto A) es el botón de disparo del joystick. *Fire 2* y *Fire 3* (por defecto B y X) son el segundo y tercer botón de los joysticks C64 de dos y tres botones, leídos en POT X y POT Y (un botón pulsado da un valor bajo); funcionan en un puerto de control sin el ratón |
 | Mouse (1351) | El ratón USB como un ratón Commodore 1351 en el puerto de control 1 (por defecto) o 2, u *Off*. El botón izquierdo es el disparo y el derecho es arriba del joystick, como en un 1351; en BASIC 65, `MOUSE ON` muestra un puntero que lo sigue |
-| CRT scanlines | *MEGA65 setting* deja la emulación CRT del VIC-IV ($D054.5) como la pone el MEGA65 (activada, salvo que se cambie); *Off* quita las scanlines diga lo que diga $D054.5. El MEGA65 solo aplica lo que se guarda en la utilidad de configuración si la SD tiene partición de sistema del MEGA65, y las imágenes hechas con `m65sd.py` no la tienen, así que esta es la forma de quitarlas siempre |
-| Video standard | *PAL 50Hz* (720x576, el modo por defecto del MEGA65) o *NTSC 60Hz* (720x480). Al cambiarlo se reinicia la máquina. El hipervisor pone este modo en cada reinicio; en el MEGA65 viene de la utilidad de configuración, que solo se aplica si la SD tiene partición de sistema del MEGA65 (las imágenes hechas con `m65sd.py` no la tienen), así que la opción del OSD la sustituye. Los programas pueden seguir cambiando de modo con $D06F. Algunos programas solo funcionan en PAL, como el menú del Intro Disk #4 |
+| CRT scanlines | *MEGA65* deja la emulación CRT del VIC-IV ($D054.5) como la pone el MEGA65 (activada, salvo que se cambie); *Off* quita las scanlines diga lo que diga $D054.5. Es la forma de quitarlas diga lo que diga la configuración del MEGA65 |
 | Keyboard, PC layout | *Positional* (por defecto) pone cada tecla del PC en la tecla del MEGA65 que está en el mismo sitio. *Symbolic* escribe lo que pone en la tecla del PC, según el *PC layout* elegido (US, UK, German o Spanish): ver [Teclado](#teclado) |
 | Reset | Como el botón de reset |
 | Reset to utility menu | Reset con ALT pulsada 3 s, que en la máquina real es ALT al encenderla: el menú de utilidades (configuración, formateo de la SD, etc.). También vale mantener ALT (o las dos SHIFT) en un reset normal. En el MEGA65 el hipervisor desactiva el menú de utilidades en cuanto arranca el BASIC hasta el siguiente apagado; aquí sigue disponible, porque en MiSTer un reset es lo más parecido a apagar y encender. El menú ofrece *Configure MEGA65* y *Keyboard test* (guardados en la RAM de color, como en el MEGA65; el formateador de la SD no se incluye, para eso está `tools/m65sd.py`). La ROM, el BASIC 65 (texto de 80x50) y muchos programas pisan esa zona, así que el hipervisor guarda una copia en la RAM attic ($8FF0800, en el primer arranque tras cargar el core) y la repone al entrar en el menú de utilidades |
@@ -78,6 +77,26 @@ Teclado numérico: 7, 9, 1 y 3 son arriba, izquierda, abajo y derecha del
 joystick 1, 0 es su disparo y 5 el disparo del joystick 2. **Bloq Num** es
 también HELP y además cambia los cursores entre cursores y joystick 2: si los
 cursores dejan de funcionar, pulsa Bloq Num otra vez.
+
+### Red
+
+Con `MEGA65_NET` (ver abajo), el controlador Ethernet del MEGA65 ($D6E0-$D6EF) funciona a través de
+[MiSTer NetBridge](https://github.com/shaeon/MiSTer_NetBridge) (de James
+Gill): un programa en el Linux de MiSTer pasa las tramas entre una pequeña
+zona de la DDR3 y el puerto de red de la DE10-Nano, así que el MEGA65 es una
+máquina más en tu red. Instala el programa y actívalo como explica su README
+(menú Scripts: *netbridge*); si no está en marcha, el core funciona igual,
+sin red. La dirección MAC es la que pone el software del MEGA65.
+
+El PHY virtual guarda dos tramas de envío y una de recepción de 1536 bytes en
+lógica (los bloques de memoria de la FPGA están todos ocupados). La red está
+**desactivada** en las versiones publicadas: NetBridge no forma parte del
+framework oficial de MiSTer, así que se queda fuera hasta que haya algo así en
+él. Para compilar el core con ella (unos 3.500 ALM más), añade
+`set_global_assignment -name VERILOG_MACRO "MEGA65_NET=1"` a `MEGA65.qsf`.
+GitHub Actions también compila esta versión en cada subida
+(`MEGA65_NET_AAAAMMDD.rbf`, en la pestaña *Actions*, no en las versiones
+publicadas).
 
 ### Puerto serie
 
@@ -132,7 +151,21 @@ python3 tools/m65sd.py rm  MEGA65.vhd DEMO.D81                    # borrar
 python3 tools/m65sd.py get MEGA65.vhd MEGA65.D81                  # sacar un fichero
 python3 tools/m65sd.py footer tarjeta.img                         # para poder abrirla en Windows
 python3 tools/m65sd.py copy grande.vhd MEGA65.vhd --size 2048     # los mismos ficheros en una imagen nueva de 2 GB
+python3 tools/m65sd.py syspart vieja.vhd                          # añadir la partición de sistema a una imagen anterior
 ```
+
+Las imágenes nuevas llevan una partición de sistema del MEGA65 mínima (tipo
+$41, solo con la cabecera `MEGA65SYS00`) entre el sector de configuración
+(sector 1) y la partición FAT32, como una tarjeta preparada por el MEGA65: el
+hipervisor original solo aplica lo que se guarda en la utilidad de
+configuración (PAL/NTSC, emulación CRT, audio...) si la encuentra. `syspart`
+la añade a las imágenes hechas con versiones anteriores
+(`anadir_particion_sistema.bat` en Windows), y `copy` conserva los ajustes de
+la imagen vieja. Además, el hipervisor de este core los aplica aunque no haya
+partición de sistema, y si no hay ajustes arranca en PAL (el original arranca
+en NTSC hasta leer la configuración). Tampoco pasa ya a NTSC al entrar en el
+menú de utilidades (lo hacía para que el menú se viera en cualquier monitor;
+el escalador de MiSTer acepta los dos).
 
 Para reducir una imagen (por ejemplo un volcado de una SD de 8 GB a 2 GB),
 `copy` crea una nueva del tamaño indicado con todos los ficheros de la vieja.
@@ -182,8 +215,9 @@ git clone --recursive https://github.com/shaeon/MEGA65_MiSTer
 y compilar `MEGA65.qpf` con Quartus 17.0 (Lite) como cualquier core de
 MiSTer (la síntesis necesita unos 6-7 GB de RAM y tarda unos 45 minutos). Los
 cores ya compilados están en `releases/`. GitHub Actions
-(`.github/workflows/build.yml`) compila el core en cada subida y deja el RBF en
-la pestaña *Actions*; con una etiqueta `v*` crea además una Release.
+(`.github/workflows/build.yml`) compila el core en cada subida, con y sin red,
+y deja los RBF en la pestaña *Actions*; con una etiqueta `v*` crea además una
+Release con el que no lleva red.
 
 Las fuentes del MEGA65 no se copian: son el submódulo `rtl/mega65-core`, la
 rama `mister` del fork [shaeon/mega65-core](https://github.com/shaeon/mega65-core),

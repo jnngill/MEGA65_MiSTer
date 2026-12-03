@@ -29,7 +29,9 @@ entity mega65_mister is
     -- DDR3 only: 1 runs the attic controller at 162 MHz (clock162, also
     -- DDRAM_CLK) instead of 81 MHz (pixelclock). slow_devices stays at 81:
     -- its requests last two 162 MHz cycles and are latched once.
-    ddr3_fast : integer := 0
+    ddr3_fast : integer := 0;
+    -- 1: the Ethernet controller, for networking through MiSTer NetBridge
+    with_net : integer := 0
     );
   port (
     clock27     : in  std_logic;
@@ -45,7 +47,6 @@ entity mega65_mister is
     key_up      : in  std_logic;   -- cursor up held (active high)
     key_left    : in  std_logic;   -- cursor left held (active high)
     no_scanlines : in std_logic;   -- OSD: CRT scan-line emulation off
-    video_ntsc  : in  std_logic;   -- OSD: video standard (0 = PAL, 1 = NTSC)
     key_alt     : in  std_logic;   -- ALT held (OSD: reset to utility menu)
     ps2_clk     : in  std_logic;
     ps2_data    : in  std_logic;
@@ -423,7 +424,7 @@ begin
                  -- buffers (the fewest the controller works with) to save
                  -- memory blocks
                  num_eth_rx_buffers => 2,
-                 with_ethernet => true,
+                 with_ethernet => with_net /= 0,
                  hyper_installed => true,
                  -- The CPU reading attic RAM straight from the controller's
                  -- cache line gave corrupted data (Benitoss found the same
@@ -517,11 +518,11 @@ begin
       rtc_bcd => rtc_bcd,
       model_id_override => x"06",
       palemu_disable => no_scanlines,
-      video_ntsc => video_ntsc,
       led => machine_led,
       keyleft => key_left,
       keyup => key_up,
       keyalt => key_alt,
+      mister_opts => "0000",           -- $D69D bits 7-4: no OSD options (yet)
 
       fa_fire  => not joy_a(4),
       fa_up    => not joy_a(3),

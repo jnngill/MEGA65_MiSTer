@@ -9,11 +9,17 @@
 // MiSTer's Linux side moves them to and from the network.
 //
 //   transmit: the controller's dibits (preamble, frame, FCS) are put back
-//     into bytes in one of two 2 KB slots; NetBridge sends the frame without
-//     its FCS (the MiSTer's network card adds a new one).
+//     into bytes in one of TX_SLOTS frame buffers; NetBridge sends the frame
+//     without its FCS (the MiSTer's network card adds a new one).
 //   receive: a frame from NetBridge (with the FCS its helper appends) goes
-//     into a 2 KB buffer and is played to the controller as dibits, with a
+//     into a frame buffer and is played to the controller as dibits, with a
 //     preamble and a gap after it.
+//
+//   Frame buffers are FRAME bytes (1536: the largest Ethernet frame, 1518
+//   bytes with its FCS, fits; longer frames are cut), not 2 KB, to save
+//   logic: the buffers are in MLABs. TX_SLOTS = 2 keeps a frame the
+//   controller sends right behind another (with one slot it is dropped
+//   while the first is still going to NetBridge).
 //
 // The guest's MAC address is set by software inside the controller and is
 // not visible from here, so it is learned from the source address of the
@@ -24,7 +30,9 @@
 // works, there is no wire, but its clock200 must be exactly four times it),
 // dclk the DDRAM clock that NetBridge runs on.
 module mega65_vphy #(
-    parameter [28:0] BASE = 29'h7FE0000        // NetBridge area, DDR word address (ARM 0x3FF00000)
+    parameter [28:0] BASE = 29'h7FE0000,       // NetBridge area, DDR word address (ARM 0x3FF00000)
+    parameter        TX_SLOTS = 2,             // 1 or 2 transmit frame buffers
+    parameter        FRAME = 1536              // bytes per frame buffer
 ) (
     // Ethernet side
     input  logic        eclk,
@@ -50,12 +58,12 @@ module mega65_vphy #(
 );
 
 // ------------------------------------------------------------------ buffers
-// TX: two 2 KB slots, written on eclk, read on dclk.  RX: one 2 KB frame,
+// TX: TX_SLOTS frames, written on eclk, read on dclk.  RX: one frame,
 // written on dclk, read on eclk.  In logic RAM (MLABs): the core's memory
 // blocks are all but full, and the Ethernet controller's own buffers need
 // the few that are left.
-(* ramstyle = "MLAB" *) logic [7:0] txbuf [0:4095];
-(* ramstyle = "MLAB" *) logic [7:0] rxbuf [0:2047];
+(* ramstyle = "MLAB" *) logic [7:0] txbuf [0:TX_SLOTS*FRAME-1];
+(* ramstyle = "MLAB" *) logic [7:0] rxbuf [0:FRAME-1];
 
 logic        tb_we;
 logic [11:0] tb_wa, tb_ra;
@@ -66,7 +74,7 @@ always_ff @(posedge dclk) tb_q <= txbuf[tb_ra];
 logic        rb_we;
 logic [10:0] rb_wa, rb_ra;
 logic  [7:0] rb_wd, rb_q;
-always_ff @(posedge dclk) if (rb_we) rxbuf[rb_wa] <= rb_wd;
+always_ff @(posedge dclk) if (rb_we && rb_wa < FRAME) rxbuf[rb_wa] <= rb_wd;
 always_ff @(posedge eclk) rb_q <= rxbuf[rb_ra];
 
 // ------------------------------------------------------------------ handshakes
@@ -117,15 +125,15 @@ always_ff @(posedge eclk) begin
 				if (tcnt >= 11'd18) begin
 					tx_len[tslot]  <= tcnt - 11'd4;
 					tx_post[tslot] <= ~tx_post[tslot];
-					tslot <= ~tslot;
+					if (TX_SLOTS == 2) tslot <= ~tslot;
 				end
 				ts <= T_IDLE;
 			end
 			else begin
 				tk <= tk + 2'd1;
 				if (tk == 2'd3) begin
-					if (tcnt != 11'h7FF) begin
-						tb_we <= 1'b1; tb_wa <= {tslot, tcnt}; tb_wd <= {rmii_txd, tbits};
+					if (tcnt < FRAME) begin
+						tb_we <= 1'b1; tb_wa <= tslot ? 12'(FRAME) + 12'(tcnt) : 12'(tcnt); tb_wd <= {rmii_txd, tbits};
 						tcnt <= tcnt + 11'd1;
 					end
 				end
@@ -207,7 +215,7 @@ logic        mac_ok;
 logic        rd_d;          // tx_data is valid this clk ...
 logic [10:0] rd_a;          // ... for this address
 
-assign tb_ra = {dslot, nb_tx_addr};
+assign tb_ra = dslot ? 12'(FRAME) + 12'(nb_tx_addr) : 12'(nb_tx_addr);
 
 always_ff @(posedge dclk) begin
 	nb_tx_start <= 1'b0;
@@ -220,7 +228,8 @@ always_ff @(posedge dclk) begin
 			nb_tx_len <= tx_len[dslot]; nb_tx_start <= 1'b1; dsending <= 1'b1;
 		end
 		if (dsending && nb_tx_done) begin
-			tx_done[dslot] <= ~tx_done[dslot]; dslot <= ~dslot; dsending <= 1'b0;
+			tx_done[dslot] <= ~tx_done[dslot]; dsending <= 1'b0;
+			if (TX_SLOTS == 2) dslot <= ~dslot;
 		end
 		// learn the guest's MAC from its frames' source address (bytes 6-11)
 		if (rd_d && rd_a >= 11'd6 && rd_a <= 11'd11) begin

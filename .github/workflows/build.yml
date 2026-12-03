@@ -4,6 +4,12 @@
 # verilog-mos-sid). La compilacion completa tarda alrededor de una hora. Al subir una etiqueta v* (por ejemplo v1.0) crea ademas una
 # Release con el .rbf.
 #
+# Compila dos versiones a la vez (dos maquinas de GitHub en paralelo):
+# - std: la normal, sin red. Es la que va a la Release.
+# - net: con la red de MiSTer NetBridge (macro MEGA65_NET y SEED 3, con la que
+#   esa version cumple tiempos). Solo queda en la pestana Actions, como
+#   MEGA65_NET_AAAAMMDD.rbf, para quien quiera probarla.
+#
 # - push / pull request: compila y sube el resultado (pestana Actions).
 # - Lanzar a mano: Actions > Build > Run workflow.
 # - Release: git tag v1.0 && git push origin v1.0
@@ -47,6 +53,10 @@ jobs:
     if: github.repository == 'shaeon/MEGA65_MiSTer'
     runs-on: ubuntu-latest
     timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [std, net]
 
     steps:
       # La imagen de Quartus ocupa unos 6 GB comprimida: se libera sitio en la
@@ -61,6 +71,15 @@ jobs:
         uses: actions/checkout@v6
         with:
           submodules: recursive
+
+      # Version con red: macro MEGA65_NET y SEED 3 en el .qsf (que tiene
+      # finales de linea CRLF)
+      - name: Activar la red (version net)
+        if: matrix.variant == 'net'
+        run: |
+          sed -i 's/-name SEED [0-9]*/-name SEED 3/' MEGA65.qsf
+          printf '\r\nset_global_assignment -name VERILOG_MACRO "MEGA65_NET=1"\r\n' >> MEGA65.qsf
+          grep -n 'SEED\|MEGA65_NET' MEGA65.qsf
 
       - name: Descargar Quartus 17.0
         run: docker pull raetro/quartus:17.0
@@ -92,7 +111,7 @@ jobs:
           STA=output_files/MEGA65.sta.rpt
           [ -f "$STA" ] || { echo "No hay informe de tiempos" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
           {
-            echo "## Tiempos (modelo lento)"
+            echo "## Tiempos (modelo lento) - ${{ matrix.variant }}"
             echo '```'
             for s in "Setup Summary" "Hold Summary" "Recovery Summary" "Removal Summary"; do
               echo "== $s"
@@ -109,7 +128,8 @@ jobs:
         run: |
           mkdir -p dist
           DATE=$(date -u +%Y%m%d)
-          [ -f output_files/MEGA65.rbf ] && cp output_files/MEGA65.rbf "dist/MEGA65_${DATE}.rbf"
+          NAME=MEGA65; [ "${{ matrix.variant }}" = net ] && NAME=MEGA65_NET
+          [ -f output_files/MEGA65.rbf ] && cp output_files/MEGA65.rbf "dist/${NAME}_${DATE}.rbf"
           for r in map fit sta flow asm; do
             [ -f output_files/MEGA65.$r.rpt ] && cp output_files/MEGA65.$r.rpt dist/
           done
@@ -119,12 +139,12 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: MEGA65-${{ github.sha }}
+          name: MEGA65-${{ matrix.variant }}-${{ github.sha }}
           path: dist/
           retention-days: 30
 
       - name: Crear la Release (etiquetas v*)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') && matrix.variant == 'std'
         uses: softprops/action-gh-release@v3
         with:
           files: dist/MEGA65_*.rbf

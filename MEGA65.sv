@@ -47,15 +47,13 @@ localparam CONF_STR = {
 	"O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
 	"O[3],Swap Joysticks,No,Yes;",
 	"O[10:9],Mouse (1351),Port 1,Port 2,Off;",
-	"O[4],CRT scanlines,MEGA65 setting,Off;",
-	"O[11],Video standard,PAL 50Hz,NTSC 60Hz;",
+	"O[4],CRT scanlines,MEGA65,Off;",
 	"-;",
 	"O[6],Keyboard,Positional,Symbolic;",
 	"H0O[8:7],PC layout,US,UK,German,Spanish;",
 	"-;",
-	"T[0],Reset;",
-	"T[5],Reset to utility menu;",
-	"R[0],Reset and close OSD;",
+	"R[0],Reset;",
+	"R[5],Reset to utility menu;",
 	"-;",
 	"J1,Fire,Fire 2,Fire 3;",
 	"jn,A,B,X;",
@@ -184,13 +182,7 @@ mega65_keymap #(.PS2DIV(2000)) keymap
 ///////////////////////////////////////////////////////////////////////////
 // Reset
 
-// Changing the video standard resets the machine: the hypervisor sets it
-// on reset (from status[11], see video_ntsc).
-reg  vstd_d = 0;
-always @(posedge cpuclock) vstd_d <= status[11];
-wire vstd_change = vstd_d ^ status[11];
-
-wire reset_req = RESET | status[0] | status[5] | buttons[1] | vstd_change | ~pll_locked;
+wire reset_req = RESET | status[0] | status[5] | buttons[1] | ~pll_locked;
 
 // "Reset to utility menu": the MEGA65 enters the utility menu when ALT is
 // held while hyppo boots (power on on the real machine). Hold ALT for 3 s
@@ -368,6 +360,14 @@ assign DDRAM_CLK = ddr_clk;
 ///////////////////////////////////////////////////////////////////////////
 // Networking: the MEGA65's Ethernet controller through a virtual PHY and
 // MiSTer NetBridge (rtl/netbridge), sharing the DDR3 port with the attic RAM.
+// Off unless MEGA65_NET is defined: it needs the NetBridge helper, which is
+// not part of the official MiSTer framework (about 3,500 ALMs).
+
+`ifdef MEGA65_NET
+localparam NET = 1;
+`else
+localparam NET = 0;
+`endif
 
 wire  [7:0] m_ddr_burstcnt;
 wire [28:0] m_ddr_addr;
@@ -383,6 +383,7 @@ wire  [7:0] nb_ddr_be;
 wire  [1:0] eth_rxd, eth_txd;
 wire        eth_rxdv, eth_txen;
 
+`ifdef MEGA65_NET
 reg [1:0] eth_rst_e = '1, eth_rst_d = '1;
 always @(posedge cpuclock)   eth_rst_e <= {eth_rst_e[0], ~reset_n};
 always @(posedge ddr_clk)    eth_rst_d <= {eth_rst_d[0], ~reset_n};
@@ -407,9 +408,22 @@ netbridge_ddram_arb ddr_arb
 	.ddr_addr(DDRAM_ADDR), .ddr_burstcnt(DDRAM_BURSTCNT), .ddr_rd(DDRAM_RD), .ddr_we(DDRAM_WE),
 	.ddr_din(DDRAM_DIN), .ddr_be(DDRAM_BE), .ddr_busy(DDRAM_BUSY), .ddr_dout_ready(DDRAM_DOUT_READY)
 );
+`else
+// No networking: the attic RAM has the DDR3 port to itself
+assign DDRAM_ADDR       = m_ddr_addr;
+assign DDRAM_BURSTCNT   = m_ddr_burstcnt;
+assign DDRAM_RD         = m_ddr_rd;
+assign DDRAM_WE         = m_ddr_we;
+assign DDRAM_DIN        = m_ddr_din;
+assign DDRAM_BE         = m_ddr_be;
+assign m_ddr_busy       = DDRAM_BUSY;
+assign m_ddr_dout_ready = DDRAM_DOUT_READY;
+assign eth_rxd  = 2'b00;
+assign eth_rxdv = 1'b0;
+`endif
 
 mega65_mister #(.attic_in_ddr3(ATTIC_DDR3), .attic_base_mb(ATTIC_BASE_MB), .attic_size_log2(ATTIC_SIZE_LOG2),
-               .sdram_read_wait(SDRAM_READ_WAIT), .sdram_fast(SDRAM_FAST), .ddr3_fast(DDR3_FAST)) mega65
+               .sdram_read_wait(SDRAM_READ_WAIT), .sdram_fast(SDRAM_FAST), .ddr3_fast(DDR3_FAST), .with_net(NET)) mega65
 (
 	.clock27(clock27),
 	.cpuclock(cpuclock),
@@ -423,7 +437,6 @@ mega65_mister #(.attic_in_ddr3(ATTIC_DDR3), .attic_base_mb(ATTIC_BASE_MB), .atti
 	.key_up(key_up),
 	.key_left(key_left),
 	.no_scanlines(status[4]),
-	.video_ntsc(status[11]),
 	.key_alt(key_alt),
 	.ps2_clk(m65_ps2_clk),
 	.ps2_data(m65_ps2_data),
