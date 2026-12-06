@@ -290,7 +290,9 @@ The version for the Chameleon96 (512 MB of DDR3, Template_MiSTer_ch96 by
 Manuel Teira) is [shaeon/MEGA65_MiSTer_ch96](https://github.com/shaeon/MEGA65_MiSTer_ch96).
 It follows this repository and builds `MEGA65_AAAAMMDD_ch96.rbf`; there the
 attic RAM is 64 MB at DDR3 address $10000000, in the 256 MB that the
-Chameleon96 Linux keeps for the FPGA.
+Chameleon96 Linux keeps for the FPGA. The Chameleon96 has no secondary SD
+slot, so its build defines `MEGA65_NO_IOSD`: no "I/O board SD" option, and
+the MEGA65 always boots from the image.
 
 ## Attic RAM
 

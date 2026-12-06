@@ -47,7 +47,9 @@ localparam CONF_STR = {
 	"O[3],Swap Joysticks,No,Yes;",
 	"O[10:9],Mouse (1351),Port 1,Port 2,Off;",
 	"O[4],CRT scanlines,MEGA65,Off;",
+`ifndef MEGA65_NO_IOSD
 	"O[11],I/O board SD,Off,On;",
+`endif
 	"-;",
 	"O[6],Keyboard,Positional,Symbolic;",
 	"H0O[8:7],PC layout,US,UK,German,Spanish;",
@@ -212,7 +214,13 @@ wire sd_cs_n, sd_sclk, sd_mosi, sd_miso;
 // With it off, or with no card (the framework then holds SD_MISO high),
 // bus 1 sees no card and hyppo boots from the image as before.
 wire sd2_cs_n, sd2_sclk, sd2_mosi;
+// Boards without that slot (Chameleon96) define MEGA65_NO_IOSD: no option,
+// and bus 1 never sees a card.
+`ifdef MEGA65_NO_IOSD
+wire io_sd = 1'b0;
+`else
 wire io_sd = status[11];
+`endif
 assign SD_CS   = io_sd ? sd2_cs_n : 1'bZ;
 assign SD_SCK  = io_sd ? sd2_sclk : 1'bZ;
 assign SD_MOSI = io_sd ? sd2_mosi : 1'bZ;
