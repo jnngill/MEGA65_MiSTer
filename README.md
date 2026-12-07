@@ -23,9 +23,20 @@ image the core starts with the free OpenROMs. The ROM (`MEGA65.ROM`) is
 loaded from the image by the hypervisor, as on the real machine; it is not
 included because it is copyrighted.
 
-The MEGA65 core releases (with their `sdcard-files` folder) and the ROM are
-on the [MEGA65 Filehost](https://files.mega65.org). Release archives are
-`.7z`: extract them first.
+The `sdcard-files` must match the core version: each MEGA65 release (0.96,
+0.97, 0.98...) has its own, and older ones don't work well with this core.
+This core follows **release 0.97**: take them from the
+[MEGA65 R6 core 0.97](https://files.mega65.org?id=5fddec06-abc1-46a8-8990-342c8d84e11f)
+on the MEGA65 Filehost (a `.7z` archive: extract it first). The
+[latest core](https://files.mega65.org/?id=CoreMEGA65R6norom) link always
+points to the newest release, which may be newer than this core supports.
+
+The ROM is copyrighted and is not included. With a MEGA65, copy its
+`MEGA65.ROM`. Without one, the MEGA65 team publishes on the Filehost diff
+files (`.BDF`) that turn the original Commodore 65 ROM (`911001.bin`, which
+can be found online) into a MEGA65 ROM with `bspatch`
+(`bspatch 911001.bin MEGA65.ROM 920xxx.BDF`); use the one for the ROM version
+of the release.
 
 ### Menu
 
